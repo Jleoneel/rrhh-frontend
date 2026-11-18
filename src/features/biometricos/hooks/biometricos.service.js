@@ -8,9 +8,6 @@ const qs = (params = {}) =>
 export const getMarcaciones = (params) =>
   api.get(`/biometricos/marcaciones?${qs(params)}`).then((r) => r.data);
 
-export const getResumenDiario = (params) =>
-  api.get(`/biometricos/marcaciones/diario?${qs(params)}`).then((r) => r.data);
-
 export const getDispositivos = () =>
   api.get("/biometricos/dispositivos").then((r) => r.data);
 
@@ -25,3 +22,20 @@ export const mapearUsuario = (id, servidorId) =>
 
 export const buscarServidores = (q) =>
   api.get(`/biometricos/servidores?${qs({ q })}`).then((r) => r.data);
+
+export const getAsistencia = (params) =>
+  api.get(`/biometricos/asistencia?${qs(params)}`).then((r) => r.data);
+
+export const getPanel = (params) =>
+  api.get(`/biometricos/panel?${qs(params)}`).then((r) => r.data);
+
+export const getHorario = () => api.get("/biometricos/horario").then((r) => r.data);
+
+export const guardarHorario = (data) =>
+  api.put("/biometricos/horario", data).then((r) => r.data);
+
+export const exportarAsistencia = (params) =>
+  api.get(`/biometricos/asistencia/exportar?${qs(params)}`).then((r) => r.data);
+
+export const exportarMarcaciones = (params) =>
+  api.get(`/biometricos/marcaciones/exportar?${qs(params)}`).then((r) => r.data);

@@ -17,6 +17,11 @@ import {
   GitBranch,
   ShieldCheck,
   Fingerprint,
+  CalendarCheck,
+  ListChecks,
+  Link2,
+  Cpu,
+  Clock,
 } from "lucide-react";
 import LogoutButton from "./logoutButton";
 import { useAuth } from "../../../features/auth/AuthContext";
@@ -380,8 +385,39 @@ export default function Sidebar() {
                 ? [
                     {
                       title: "Biométricos",
-                      path: "/biometricos",
                       icon: <Fingerprint size={20} />,
+                      submenu: [
+                        {
+                          title: "Panel",
+                          path: "/biometricos/panel",
+                          icon: <LayoutDashboard size={16} />,
+                        },
+                        {
+                          title: "Asistencia diaria",
+                          path: "/biometricos/asistencia",
+                          icon: <CalendarCheck size={16} />,
+                        },
+                        {
+                          title: "Marcaciones",
+                          path: "/biometricos/marcaciones",
+                          icon: <ListChecks size={16} />,
+                        },
+                        {
+                          title: "Mapeo de IDs",
+                          path: "/biometricos/mapeo",
+                          icon: <Link2 size={16} />,
+                        },
+                        {
+                          title: "Dispositivos",
+                          path: "/biometricos/dispositivos",
+                          icon: <Cpu size={16} />,
+                        },
+                        {
+                          title: "Horario temporal",
+                          path: "/biometricos/horario",
+                          icon: <Clock size={16} />,
+                        },
+                      ],
                     },
                   ]
                 : []),

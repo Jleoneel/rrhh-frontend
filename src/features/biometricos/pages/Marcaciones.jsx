@@ -11,38 +11,18 @@ import {
   Users,
   AlertTriangle,
   User,
-  LogIn,
-  LogOut,
+  Download,
 } from "lucide-react";
+import Swal from "sweetalert2";
 import api from "../../../shared/api/axios";
 import StatCard from "../../../shared/components/ui/StatCard";
 import PageNumbers from "../../../shared/components/ui/PageNumbers";
-import {
-  getMarcaciones,
-  getResumenDiario,
-  getDispositivos,
-} from "../hooks/biometricos.service";
+import BiometricosHeader from "../components/BiometricosHeader";
+import FiltroPeriodo from "../components/FiltroPeriodo";
+import { getMarcaciones, getDispositivos, exportarMarcaciones } from "../hooks/biometricos.service";
+import { hojaReporte, descargarLibro, COLOR_TIPO } from "../hooks/exportarExcel";
+import { rangoPreset, formatearFecha } from "../hooks/biometricos.utils";
 import { textoVerificacion, textoEstado } from "../hooks/codigosZk";
-
-// Fecha local YYYY-MM-DD (sin pasar por UTC, que en Ecuador corre el día).
-const fechaLocal = (d) => d.toLocaleDateString("en-CA");
-const haceDias = (n) => {
-  const d = new Date();
-  d.setDate(d.getDate() - n);
-  return fechaLocal(d);
-};
-
-// "2026-11-18T15:22:19" (hora local del equipo, sin zona) → partes, sin
-// convertir de huso horario.
-const formatearFecha = (ymd) => {
-  const [y, m, d] = ymd.slice(0, 10).split("-").map(Number);
-  return new Date(y, m - 1, d).toLocaleDateString("es-ES", {
-    weekday: "short",
-    day: "2-digit",
-    month: "short",
-    year: "numeric",
-  });
-};
 
 function Persona({ fila }) {
   if (fila.servidor_id) {
@@ -77,9 +57,10 @@ function Persona({ fila }) {
   );
 }
 
-export default function MarcacionesTab({ vista }) {
-  const [desde, setDesde] = useState(haceDias(7));
-  const [hasta, setHasta] = useState(fechaLocal(new Date()));
+// Marcaciones crudas tal como llegan de los equipos (todas, de cualquier
+// régimen y también IDs sin mapear) — para revisión y auditoría.
+export default function Marcaciones() {
+  const [periodo, setPeriodo] = useState(rangoPreset("hoy"));
   const [dispositivoId, setDispositivoId] = useState("");
   const [unidadId, setUnidadId] = useState("");
   const [mapeo, setMapeo] = useState("");
@@ -105,36 +86,99 @@ export default function MarcacionesTab({ vista }) {
     setLoading(true);
     setError("");
     const filtros = {
-      desde,
-      hasta,
+      ...periodo,
       dispositivo_id: dispositivoId,
       unidad_organica_id: unidadId,
       mapeo,
       search,
     };
     try {
-      // Las tarjetas de resumen salen siempre del listado crudo (sobre
-      // todos los registros filtrados, no solo la página).
-      const crudo = await getMarcaciones({ ...filtros, page: vista === "marcaciones" ? page : 1, limit: 20 });
-      setResumen(crudo.resumen);
-      setResp(vista === "marcaciones" ? crudo : await getResumenDiario({ ...filtros, page, limit: 20 }));
+      const r = await getMarcaciones({ ...filtros, page, limit: 20 });
+      setResumen(r.resumen);
+      setResp(r);
     } catch (e) {
       setError(e.response?.data?.message || "No se pudieron cargar las marcaciones");
       setResp(null);
     } finally {
       setLoading(false);
     }
-  }, [vista, desde, hasta, dispositivoId, unidadId, mapeo, search, page]);
-
-  // Al cambiar entre "Marcaciones" y "Resumen diario" se vuelve a la
-  // página 1 (los filtros se conservan).
-  useEffect(() => setPage(1), [vista]);
+  }, [periodo, dispositivoId, unidadId, mapeo, search, page]);
 
   // La búsqueda por texto espera a que se deje de escribir.
   useEffect(() => {
     const t = setTimeout(cargar, 300);
     return () => clearTimeout(t);
   }, [cargar]);
+
+  const [exportando, setExportando] = useState(false);
+
+  const exportar = async () => {
+    setExportando(true);
+    try {
+      const { data: filas } = await exportarMarcaciones({
+        ...periodo,
+        dispositivo_id: dispositivoId,
+        unidad_organica_id: unidadId,
+        mapeo,
+        search,
+      });
+      if (!filas.length) {
+        Swal.fire({ toast: true, icon: "warning", text: "No hay datos para exportar", timer: 2000,
+          showConfirmButton: false, position: "top-end" });
+        return;
+      }
+      const filtroTxt = [
+        `Del ${periodo.desde} al ${periodo.hasta}`,
+        dispositivos.find((d) => d.id === dispositivoId)?.nombre,
+        unidades.find((u) => u.id === unidadId)?.nombre,
+        mapeo === "mapeado" ? "Solo identificadas" : mapeo === "sin_mapear" ? "Solo ID sin mapear" : null,
+        search ? `Búsqueda: "${search}"` : null,
+      ].filter(Boolean).join(" · ");
+
+      const ws = hojaReporte({
+        subtitulo: `MARCACIONES DE BIOMÉTRICOS (SIN PROCESAR) — ${filtroTxt}`,
+        columnas: [
+          { titulo: "Fecha", ancho: 12 },
+          { titulo: "Hora", ancho: 10 },
+          { titulo: "Cédula", ancho: 13 },
+          { titulo: "Servidor", ancho: 34, texto: true },
+          { titulo: "Unidad", ancho: 30, texto: true },
+          { titulo: "ID en equipo", ancho: 14 },
+          { titulo: "Nombre en equipo", ancho: 20, texto: true },
+          { titulo: "Dispositivo", ancho: 24, texto: true },
+          { titulo: "N.º de serie", ancho: 17 },
+          { titulo: "Ubicación", ancho: 22, texto: true },
+          { titulo: "Verificación", ancho: 12 },
+          { titulo: "Tipo (equipo)", ancho: 14 },
+          { titulo: "Recibido en HPVCB", ancho: 19 },
+        ],
+        filas: filas.map((m) => [
+          m.fecha,
+          m.hora,
+          m.cedula || "",
+          m.nombres || "ID sin mapear",
+          m.unidad_organica || "",
+          m.pin,
+          m.nombre_en_dispositivo || "",
+          m.dispositivo,
+          m.numero_serie,
+          m.ubicacion || "",
+          textoVerificacion(m.verificacion),
+          textoEstado(m.estado_crudo) || "No definido",
+          m.recibido_en,
+        ]),
+        estiloCelda: (i, c) =>
+          c === 3 && !filas[i].nombres ? { ...COLOR_TIPO.atraso, bold: true } : undefined,
+      });
+      descargarLibro(`marcaciones_biometricos_${periodo.desde}_a_${periodo.hasta}.xlsx`, [
+        { nombre: "Marcaciones", ws },
+      ]);
+    } catch (e) {
+      Swal.fire("Error", e.response?.data?.message || "No se pudo exportar", "error");
+    } finally {
+      setExportando(false);
+    }
+  };
 
   const conFiltro = (setter) => (e) => {
     setter(e.target.value);
@@ -146,7 +190,22 @@ export default function MarcacionesTab({ vista }) {
     "w-full md:w-[200px] border-2 border-gray-200 rounded-xl pl-9 pr-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent bg-white text-sm";
 
   return (
-    <>
+    <div className="min-h-screen bg-linear-to-br from-slate-50 via-white to-blue-50 p-4 sm:p-6 lg:p-8">
+      <div className="max-w-7xl mx-auto">
+      <BiometricosHeader
+        icon={ListChecks}
+        titulo="Marcaciones"
+        subtitulo="Registro crudo de todas las marcaciones recibidas"
+      >
+        <button
+          onClick={exportar}
+          disabled={exportando}
+          className="flex items-center gap-2 px-4 py-2.5 bg-green-600 text-white rounded-xl hover:bg-green-700 transition-all shadow-md text-sm font-medium disabled:opacity-60"
+        >
+          {exportando ? <Loader2 size={16} className="animate-spin" /> : <Download size={16} />}
+          Exportar Excel
+        </button>
+      </BiometricosHeader>
       {/* Resumen */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-6 mb-6">
         <StatCard label="Marcaciones" value={resumen?.total ?? "—"} icon={ListChecks} color="blue" />
@@ -166,26 +225,15 @@ export default function MarcacionesTab({ vista }) {
 
       {/* Filtros */}
       <div className="bg-white rounded-2xl shadow-xl border border-gray-200 p-5 mb-6">
-        <div className="flex flex-col lg:flex-row gap-4 flex-wrap">
-          <div className="flex items-center gap-3 bg-gray-50 rounded-xl px-4 py-2 border border-gray-200">
-            <Calendar size={18} className="text-blue-500" />
-            <input
-              type="date"
-              value={desde}
-              max={hasta}
-              onChange={conFiltro(setDesde)}
-              className="bg-transparent border-none focus:outline-none text-gray-700 font-medium"
-            />
-            <span className="text-gray-400 text-sm">→</span>
-            <input
-              type="date"
-              value={hasta}
-              min={desde}
-              onChange={conFiltro(setHasta)}
-              className="bg-transparent border-none focus:outline-none text-gray-700 font-medium"
-            />
-          </div>
-
+        <FiltroPeriodo
+          desde={periodo.desde}
+          hasta={periodo.hasta}
+          onChange={(r) => {
+            setPeriodo(r);
+            setPage(1);
+          }}
+        />
+        <div className="flex flex-col lg:flex-row gap-4 flex-wrap mt-4">
           <div className="relative">
             <Cpu className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
             <select value={dispositivoId} onChange={conFiltro(setDispositivoId)} className={selectCls}>
@@ -248,14 +296,11 @@ export default function MarcacionesTab({ vista }) {
       <div className="bg-white rounded-2xl shadow-xl border border-gray-200 overflow-hidden">
         <div className="px-6 py-4 border-b border-gray-200 bg-linear-to-r from-gray-50 to-white">
           <span className="font-semibold text-gray-900">
-            {resp?.total ?? 0}{" "}
-            {vista === "marcaciones" ? "marcación(es)" : "registro(s) persona-día"}
+            {resp?.total ?? 0} marcación(es)
           </span>
-          {vista === "diario" && (
-            <p className="text-xs text-gray-500 mt-0.5">
-              Entrada y salida inferidas por orden: primera y última marcación del día (el equipo no las define y aún no hay horarios).
-            </p>
-          )}
+          <p className="text-xs text-gray-500 mt-0.5">
+            Todas las marcaciones tal como llegan de los equipos, sin aplicar horario.
+          </p>
         </div>
 
         {loading ? (
@@ -273,7 +318,7 @@ export default function MarcacionesTab({ vista }) {
             <p className="text-gray-500 font-medium text-lg">No hay marcaciones en este rango</p>
             <p className="text-sm text-gray-400 mt-1">Prueba con otras fechas o filtros</p>
           </div>
-        ) : vista === "marcaciones" ? (
+        ) : (
           <div className="overflow-x-auto">
             <table className="w-full">
               <thead>
@@ -315,50 +360,6 @@ export default function MarcacionesTab({ vista }) {
               </tbody>
             </table>
           </div>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full">
-              <thead>
-                <tr className="bg-linear-to-r from-gray-100 to-gray-50 border-b border-gray-200">
-                  {["Fecha", "Persona", "Unidad", "Primera (entrada)", "Última (salida)", "Marcaciones", "Dispositivos"].map((h) => (
-                    <th key={h} className="text-left px-6 py-4 text-xs font-semibold text-gray-700 uppercase tracking-wider">
-                      {h}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-gray-100">
-                {data.map((r) => (
-                  <tr
-                    key={`${r.fecha}-${r.servidor_id || r.pin_sin_mapear}-${r.dispositivos}`}
-                    className="hover:bg-blue-50/40 transition-colors"
-                  >
-                    <td className="px-6 py-4 text-sm text-gray-600 font-medium whitespace-nowrap">
-                      {formatearFecha(r.fecha)}
-                    </td>
-                    <td className="px-6 py-4"><Persona fila={r} /></td>
-                    <td className="px-6 py-4 text-sm text-gray-600">{r.unidad_organica || "—"}</td>
-                    <td className="px-6 py-4">
-                      <span className="inline-flex items-center gap-1.5 text-sm font-mono bg-green-50 text-green-700 px-2 py-1 rounded-lg">
-                        <LogIn size={12} /> {r.primera}
-                      </span>
-                    </td>
-                    <td className="px-6 py-4">
-                      {r.cantidad > 1 ? (
-                        <span className="inline-flex items-center gap-1.5 text-sm font-mono bg-red-50 text-red-700 px-2 py-1 rounded-lg">
-                          <LogOut size={12} /> {r.ultima}
-                        </span>
-                      ) : (
-                        <span className="text-xs text-gray-400">Solo una marcación</span>
-                      )}
-                    </td>
-                    <td className="px-6 py-4 text-sm text-gray-700 font-semibold">{r.cantidad}</td>
-                    <td className="px-6 py-4 text-sm text-gray-600">{r.dispositivos}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
         )}
 
         {resp && resp.totalPages > 1 && (
@@ -367,6 +368,7 @@ export default function MarcacionesTab({ vista }) {
           </div>
         )}
       </div>
-    </>
+      </div>
+    </div>
   );
 }
