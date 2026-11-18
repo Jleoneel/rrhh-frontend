@@ -16,6 +16,7 @@ import {
   Bell,
   GitBranch,
   ShieldCheck,
+  Fingerprint,
 } from "lucide-react";
 import LogoutButton from "./logoutButton";
 import { useAuth } from "../../../features/auth/AuthContext";
@@ -373,6 +374,17 @@ export default function Sidebar() {
                     : []),
                 ],
               },
+              // Biométricos: mismo criterio de acceso que el backend
+              // (requireAccesoBiometricos en biometricos.routes.js).
+              ...(esAsistenteUATH || esResponsableUATH || esAdmin
+                ? [
+                    {
+                      title: "Biométricos",
+                      path: "/biometricos",
+                      icon: <Fingerprint size={20} />,
+                    },
+                  ]
+                : []),
               {
                 title: "Configuración",
                 icon: <Settings size={20} />,
