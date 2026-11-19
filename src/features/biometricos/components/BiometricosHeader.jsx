@@ -1,8 +1,11 @@
-import { Link } from "react-router-dom";
+import { useEffect } from "react";
+import { Link, useOutletContext } from "react-router-dom";
 import { Clock } from "lucide-react";
 
-// Encabezado común de las pantallas de Biométricos. Si recibe `horario`
-// muestra el chip del horario temporal vigente (enlaza a su configuración).
+// Encabezado común de las pantallas de Biométricos. También fija el
+// título de la barra superior (MainLayout) con el mismo nombre, para que
+// barra, página y menú digan lo mismo. Si recibe `horario` muestra el
+// chip del horario temporal vigente (enlaza a su configuración).
 export default function BiometricosHeader({
   // eslint-disable-next-line no-unused-vars
   icon: Icon,
@@ -11,6 +14,12 @@ export default function BiometricosHeader({
   horario,
   children,
 }) {
+  const { setHeaderConfig } = useOutletContext() || {};
+
+  useEffect(() => {
+    setHeaderConfig?.({ title: titulo, showNewAction: false, onNewAction: null });
+  }, [setHeaderConfig, titulo]);
+
   return (
     <div className="mb-8 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
       <div className="flex items-center gap-4">

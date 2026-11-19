@@ -159,7 +159,7 @@ export default function PanelBiometricos() {
       <div className="max-w-7xl mx-auto">
         <BiometricosHeader
           icon={LayoutDashboard}
-          titulo="Panel de asistencia"
+          titulo="Panel"
           subtitulo="Resumen de marcaciones de los biométricos"
           horario={horario}
         >

@@ -1,4 +1,4 @@
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useState, useCallback, useRef } from "react";
 import {
   Calendar,
   Search,
@@ -23,6 +23,11 @@ import { getMarcaciones, getDispositivos, exportarMarcaciones } from "../hooks/b
 import { hojaReporte, descargarLibro, COLOR_TIPO } from "../hooks/exportarExcel";
 import { rangoPreset, formatearFecha } from "../hooks/biometricos.utils";
 import { textoVerificacion, textoEstado } from "../hooks/codigosZk";
+
+// Cada cuánto se refresca la lista sola. 30 s alcanza para ver llegar las
+// marcaciones casi en vivo (el equipo las envía al instante) y son solo
+// dos consultas livianas por usuario con la pantalla abierta.
+const AUTO_REFRESCO_MS = 30000;
 
 function Persona({ fila }) {
   if (fila.servidor_id) {
@@ -82,33 +87,68 @@ export default function Marcaciones() {
       .catch(() => setUnidades([]));
   }, []);
 
-  const cargar = useCallback(async () => {
-    setLoading(true);
-    setError("");
-    const filtros = {
-      ...periodo,
-      dispositivo_id: dispositivoId,
-      unidad_organica_id: unidadId,
-      mapeo,
-      search,
-    };
-    try {
-      const r = await getMarcaciones({ ...filtros, page, limit: 20 });
-      setResumen(r.resumen);
-      setResp(r);
-    } catch (e) {
-      setError(e.response?.data?.message || "No se pudieron cargar las marcaciones");
-      setResp(null);
-    } finally {
-      setLoading(false);
-    }
-  }, [periodo, dispositivoId, unidadId, mapeo, search, page]);
+  const [actualizadoEn, setActualizadoEn] = useState(null);
+  // Cada carga lleva un número; solo se aplica la respuesta de la más
+  // reciente — evita que una actualización automática lenta pise el
+  // resultado de un filtro que se cambió mientras tanto.
+  const ultimaCarga = useRef(0);
+
+  // silencioso: actualización automática — sin spinner y, si falla,
+  // conserva los datos que ya se estaban viendo.
+  const cargar = useCallback(
+    async ({ silencioso = false } = {}) => {
+      const id = ++ultimaCarga.current;
+      if (!silencioso) {
+        setLoading(true);
+        setError("");
+      }
+      const filtros = {
+        ...periodo,
+        dispositivo_id: dispositivoId,
+        unidad_organica_id: unidadId,
+        mapeo,
+        search,
+      };
+      try {
+        const r = await getMarcaciones({ ...filtros, page, limit: 20 });
+        if (id !== ultimaCarga.current) return;
+        setResumen(r.resumen);
+        setResp(r);
+        setError("");
+        setActualizadoEn(new Date());
+      } catch (e) {
+        if (id !== ultimaCarga.current || silencioso) return;
+        setError(e.response?.data?.message || "No se pudieron cargar las marcaciones");
+        setResp(null);
+      } finally {
+        if (id === ultimaCarga.current) setLoading(false);
+      }
+    },
+    [periodo, dispositivoId, unidadId, mapeo, search, page],
+  );
 
   // La búsqueda por texto espera a que se deje de escribir.
   useEffect(() => {
     const t = setTimeout(cargar, 300);
     return () => clearTimeout(t);
   }, [cargar]);
+
+  // Actualización automática: solo en la página 1 (para no mover las filas
+  // a quien está revisando otra página) y solo con la pestaña visible. El
+  // cleanup del efecto detiene el intervalo al salir de esta pantalla.
+  useEffect(() => {
+    if (page !== 1) return undefined;
+    const refrescar = () => {
+      if (document.visibilityState === "visible") cargar({ silencioso: true });
+    };
+    const intervalo = setInterval(refrescar, AUTO_REFRESCO_MS);
+    // Al volver a la pestaña, se actualiza enseguida.
+    document.addEventListener("visibilitychange", refrescar);
+    return () => {
+      clearInterval(intervalo);
+      document.removeEventListener("visibilitychange", refrescar);
+    };
+  }, [cargar, page]);
 
   const [exportando, setExportando] = useState(false);
 
@@ -301,6 +341,14 @@ export default function Marcaciones() {
           <p className="text-xs text-gray-500 mt-0.5">
             Todas las marcaciones tal como llegan de los equipos, sin aplicar horario.
           </p>
+          {actualizadoEn && (
+            <p className="text-xs text-gray-400 mt-1">
+              Actualizado a las {actualizadoEn.toLocaleTimeString("es-ES")} ·{" "}
+              {page === 1
+                ? `se actualiza solo cada ${AUTO_REFRESCO_MS / 1000} s`
+                : "actualización automática solo en la página 1"}
+            </p>
+          )}
         </div>
 
         {loading ? (
