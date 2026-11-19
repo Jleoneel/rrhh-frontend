@@ -19,6 +19,10 @@ export const COLOR_TIPO = {
   incompleta: { bg: "FEE2E2", texto: "991B1B" },
   info: { bg: "DBEAFE", texto: "1E40AF" },
   neutro: { bg: "F3F4F6", texto: "4B5563" },
+  justificado: { bg: "E0E7FF", texto: "3730A3" },
+  permiso: { bg: "E0F2FE", texto: "075985" },
+  pendiente: { bg: "F3F4F6", texto: "4B5563" },
+  alerta: { bg: "F3E8FF", texto: "6B21A8" },
 };
 
 // columnas: [{ titulo, ancho, texto }] — texto: alineado a la izquierda.

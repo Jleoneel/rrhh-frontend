@@ -26,6 +26,8 @@ import { hojaReporte, hojaCriterios, descargarLibro, COLOR_TIPO } from "../hooks
 import {
   rangoPreset,
   formatearFecha,
+  textoPermisos,
+  textoVacacion,
   minutosATexto,
   minutosAHHMM,
   etiquetasDia,
@@ -38,6 +40,8 @@ const ESTADOS_FILTRO = [
   { value: "atraso", label: "Con atraso" },
   { value: "salida_anticipada", label: "Salida anticipada" },
   { value: "incompleta", label: "Incompleta (sin entrada/salida)" },
+  { value: "con_permiso", label: "Con permiso o vacaciones" },
+  { value: "justificado", label: "Justificado (vacaciones / permiso de jornada)" },
   { value: "no_laborable", label: "Día no laborable" },
 ];
 
@@ -54,6 +58,10 @@ const BADGE_CLS = {
   incompleta: "bg-red-50 text-red-700 border-red-200",
   info: "bg-blue-50 text-blue-700 border-blue-200",
   neutro: "bg-gray-100 text-gray-600 border-gray-200",
+  justificado: "bg-indigo-50 text-indigo-700 border-indigo-200",
+  permiso: "bg-sky-50 text-sky-700 border-sky-200",
+  pendiente: "bg-gray-50 text-gray-500 border-dashed border-gray-300",
+  alerta: "bg-purple-50 text-purple-700 border-purple-200",
 };
 
 function EstadoDia({ r }) {
@@ -150,10 +158,14 @@ export default function AsistenciaDiaria() {
           { titulo: "Unidad", ancho: 32, texto: true },
           { titulo: "Entrada", ancho: 9 },
           { titulo: "Salida", ancho: 9 },
+          { titulo: "Entrada esperada", ancho: 10 },
+          { titulo: "Salida esperada", ancho: 10 },
           { titulo: "Horas trabajadas (h:mm)", ancho: 13 },
           { titulo: "Atraso (min)", ancho: 10 },
           { titulo: "Salida anticipada (min)", ancho: 12 },
-          { titulo: "Estado", ancho: 32, texto: true },
+          { titulo: "Permisos / vacaciones", ancho: 34, texto: true },
+          { titulo: "Horas de permiso (h:mm)", ancho: 12 },
+          { titulo: "Estado", ancho: 40, texto: true },
           { titulo: "Marcaciones", ancho: 11 },
           { titulo: "Dispositivo(s)", ancho: 24, texto: true },
         ],
@@ -168,17 +180,26 @@ export default function AsistenciaDiaria() {
           f.unidad_organica || "",
           f.entrada || "",
           f.salida || "",
+          f.laborable ? f.entrada_esperada : "",
+          f.laborable ? f.salida_esperada : "",
           minutosAHHMM(f.minutos_trabajados),
           f.atraso_min,
           f.salida_anticipada_min,
+          [
+            f.vacacion_tipo ? textoVacacion(f.vacacion_tipo) : null,
+            f.vacacion_pendiente_tipo ? `${textoVacacion(f.vacacion_pendiente_tipo)} (pendiente)` : null,
+            textoPermisos(f.permisos) || null,
+          ].filter(Boolean).join("; "),
+          f.minutos_permiso ? minutosAHHMM(f.minutos_permiso) : "",
           etiquetas[i].map((e) => e.texto).join("; "),
           f.marcaciones,
           f.dispositivos,
         ]),
         estiloCelda: (i, c) => {
-          if (c === 10) return { ...COLOR_TIPO[etiquetas[i][0]?.tipo], bold: true };
-          if (c === 8 && filas[i].atraso_min > 0) return { texto: COLOR_TIPO.atraso.texto, bold: true };
-          if (c === 9 && filas[i].salida_anticipada_min > 0) return { texto: COLOR_TIPO.anticipada.texto, bold: true };
+          if (c === 14) return { ...COLOR_TIPO[etiquetas[i][0]?.tipo], bold: true };
+          if (c === 10 && filas[i].atraso_min > 0) return { texto: COLOR_TIPO.atraso.texto, bold: true };
+          if (c === 11 && filas[i].salida_anticipada_min > 0) return { texto: COLOR_TIPO.anticipada.texto, bold: true };
+          if (c === 12 && (filas[i].permisos || filas[i].vacacion_tipo)) return { texto: COLOR_TIPO.permiso.texto };
           return undefined;
         },
       });
@@ -196,14 +217,18 @@ export default function AsistenciaDiaria() {
           { titulo: "Días con salida anticipada", ancho: 12 },
           { titulo: "Minutos de salida anticipada", ancho: 12 },
           { titulo: "Días incompletos", ancho: 11 },
+          { titulo: "Días justificados con marcación (vacaciones / permiso de jornada)", ancho: 15 },
           { titulo: "Días no laborables con marcación", ancho: 13 },
+          { titulo: "Horas de permiso (h:mm)", ancho: 12 },
+          { titulo: "Permisos no utilizados", ancho: 11 },
           { titulo: "Horas trabajadas (h:mm)", ancho: 13 },
         ],
         filas: resumenServ.map((r) => [
           r.cedula, r.nombres, r.unidad_organica || "",
           r.dias_laborables, r.dias_puntuales, r.dias_atraso, r.minutos_atraso,
           r.dias_salida_anticipada, r.minutos_salida_anticipada, r.dias_incompletos,
-          r.dias_no_laborables, minutosAHHMM(r.minutos_trabajados),
+          r.dias_justificados, r.dias_no_laborables, minutosAHHMM(r.minutos_permiso),
+          r.permisos_no_utilizados, minutosAHHMM(r.minutos_trabajados),
         ]),
         estiloCelda: (i, c) =>
           (c === 5 || c === 6) && resumenServ[i].dias_atraso > 0
@@ -224,7 +249,10 @@ export default function AsistenciaDiaria() {
         ["Jornada en curso", horario ? `El día de hoy, antes de las ${horario.hora_salida}, solo se registra la entrada (estado En jornada); la salida se calcula pasada esa hora` : ""],
         ["Una sola marcación", "Antes de la mitad de la jornada cuenta como entrada (Sin salida); desde la mitad, como salida (Sin entrada)"],
         ["Marcaciones repetidas", horario ? `Separadas por menos de ${horario.margen_duplicado_min} min cuentan como una` : ""],
-        ["No incluye", "Días sin ninguna marcación (ausencias), permisos ni vacaciones; IDs de biométrico sin mapear"],
+        ["Permisos por horas", "Solo los APROBADOS justifican; los pendientes se informan. Un permiso al inicio de la jornada corre la entrada esperada a su fin (con la misma tolerancia); uno al final adelanta la salida esperada a su inicio; los de mitad de jornada se descuentan de las horas trabajadas"],
+        ["Vacaciones / permiso con cargo", "Solo los APROBADOS: el día queda justificado y no cuenta para puntualidad, atrasos ni incompletos"],
+        ["Permiso no utilizado", "Tenía permiso al inicio (o final) de la jornada pero marcó a la hora normal"],
+        ["No incluye", "Días sin ninguna marcación (ausencias, o vacaciones y permisos sin marcación); IDs de biométrico sin mapear"],
         ["Generado", new Date().toLocaleString("es-ES")],
       ]);
 
@@ -323,8 +351,9 @@ export default function AsistenciaDiaria() {
           <div className="px-6 py-4 border-b border-gray-200 bg-linear-to-r from-gray-50 to-white">
             <span className="font-semibold text-gray-900">{resp?.total ?? 0} registro(s)</span>
             <p className="text-xs text-gray-500 mt-0.5">
-              Entrada = primera marcación del día, salida = última. Las horas trabajadas descuentan el almuerzo
-              {horario ? ` (${horario.almuerzo_inicio}–${horario.almuerzo_fin})` : ""}.
+              Entrada = primera marcación del día, salida = última. Los permisos y vacaciones aprobados ajustan la
+              entrada/salida esperada. Las horas trabajadas descuentan el almuerzo
+              {horario ? ` (${horario.almuerzo_inicio}–${horario.almuerzo_fin})` : ""} y los permisos de mitad de jornada.
             </p>
           </div>
 
@@ -385,6 +414,9 @@ export default function AsistenciaDiaria() {
                         ) : (
                           <span className="text-sm text-gray-400">—</span>
                         )}
+                        {f.laborable && horario && f.entrada_esperada !== horario.hora_entrada && (
+                          <p className="text-[11px] text-sky-700 mt-1">esperada {f.entrada_esperada} (permiso)</p>
+                        )}
                       </td>
                       <td className="px-5 py-4">
                         {f.salida ? (
@@ -396,12 +428,20 @@ export default function AsistenciaDiaria() {
                         ) : (
                           <span className="text-sm text-gray-400">—</span>
                         )}
+                        {f.laborable && horario && f.salida_esperada !== horario.hora_salida && (
+                          <p className="text-[11px] text-sky-700 mt-1">esperada {f.salida_esperada} (permiso)</p>
+                        )}
                       </td>
                       <td className="px-5 py-4 text-sm text-gray-800 font-semibold whitespace-nowrap">
                         {minutosATexto(f.minutos_trabajados)}
                         {f.minutos_despues_salida > 0 && (
                           <p className="text-[11px] font-normal text-gray-400">
                             +{minutosATexto(f.minutos_despues_salida)} después de la salida
+                          </p>
+                        )}
+                        {f.minutos_permiso > 0 && (
+                          <p className="text-[11px] font-normal text-sky-700">
+                            {minutosATexto(f.minutos_permiso)} de permiso
                           </p>
                         )}
                       </td>

@@ -77,10 +77,24 @@ export const DIAS_SEMANA = [
   { iso: 7, corto: "D", largo: "Domingo" },
 ];
 
+// Tipos de vacacion_solicitud → texto.
+const TEXTO_VACACION = {
+  VACACION_PROGRAMADA: "Vacaciones",
+  PERMISO_CON_CARGO: "Permiso con cargo a vacaciones",
+};
+export const textoVacacion = (tipo) => TEXTO_VACACION[tipo] || tipo;
+
+// Permisos del día como texto: "08:00–10:00 Personal; 14:00–16:30 Enfermedad (pendiente)".
+export const textoPermisos = (permisos) =>
+  (permisos || [])
+    .map((p) => `${p.inicio}–${p.fin} ${p.tipo}${p.estado !== "APROBADO" ? " (pendiente)" : ""}`)
+    .join("; ");
+
 // Etiquetas del día de asistencia (completitud + atraso / salida
-// anticipada, que pueden darse juntos). Las usan la tabla y el Excel, para
-// que ambos digan exactamente lo mismo. "puntual" sigue el mismo criterio
-// que FILTRO_ESTADO.puntual del backend.
+// anticipada + permisos / vacaciones + alertas). Las usan la tabla y el
+// Excel, para que ambos digan exactamente lo mismo. "puntual" sigue el
+// mismo criterio que FILTRO_ESTADO.puntual del backend. Solo los permisos
+// y vacaciones APROBADOS justifican; los pendientes solo se informan.
 export function etiquetasDia(r) {
   const out = [];
   const puntual =
@@ -88,12 +102,30 @@ export function etiquetasDia(r) {
     ["COMPLETA", "EN_JORNADA"].includes(r.estado);
   if (puntual) out.push({ tipo: "puntual", texto: "Puntual" });
   if (r.estado === "NO_LABORABLE") out.push({ tipo: "neutro", texto: "No laborable" });
+  if (r.estado === "VACACIONES") {
+    out.push({ tipo: "justificado", texto: textoVacacion(r.vacacion_tipo) });
+    // Asistencia solo lista días con marcación: si está aquí, marcó.
+    out.push({ tipo: "alerta", texto: "Marcó estando de vacaciones" });
+  }
+  if (r.estado === "PERMISO_JORNADA")
+    out.push({ tipo: "justificado", texto: "Permiso de jornada completa" });
   if (r.estado === "SIN_ENTRADA") out.push({ tipo: "incompleta", texto: "Sin entrada" });
   if (r.estado === "SIN_SALIDA") out.push({ tipo: "incompleta", texto: "Sin salida" });
   if (r.estado === "EN_JORNADA") out.push({ tipo: "info", texto: "En jornada" });
   if (r.atraso_min > 0) out.push({ tipo: "atraso", texto: `Atraso ${r.atraso_min} min` });
   if (r.salida_anticipada_min > 0)
     out.push({ tipo: "anticipada", texto: `Salida anticipada ${minutosATexto(r.salida_anticipada_min)}` });
+  if (r.estado !== "PERMISO_JORNADA")
+    for (const p of r.permisos || []) {
+      out.push(
+        p.estado === "APROBADO"
+          ? { tipo: "permiso", texto: `Permiso ${p.inicio}–${p.fin} (${p.tipo})` }
+          : { tipo: "pendiente", texto: `Permiso pendiente ${p.inicio}–${p.fin} (${p.tipo})` },
+      );
+    }
+  if (r.vacacion_pendiente_tipo)
+    out.push({ tipo: "pendiente", texto: `${textoVacacion(r.vacacion_pendiente_tipo)} pendiente de aprobación` });
+  if (r.permiso_no_utilizado) out.push({ tipo: "alerta", texto: "Permiso no utilizado" });
   return out;
 }
 
