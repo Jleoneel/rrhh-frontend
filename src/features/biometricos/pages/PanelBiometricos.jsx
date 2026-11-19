@@ -63,13 +63,6 @@ const tooltipProps = {
   },
 };
 
-// "07:45" → minutos desde medianoche (para rellenar tramos vacíos).
-const aMin = (hhmm) => {
-  const [h, m] = hhmm.split(":").map(Number);
-  return h * 60 + m;
-};
-const aHora = (min) => `${String(Math.floor(min / 60)).padStart(2, "0")}:${String(min % 60).padStart(2, "0")}`;
-
 function Tarjeta({ titulo, subtitulo, children, accion }) {
   return (
     <div className="bg-white rounded-2xl shadow-xl border border-gray-200 p-6">
@@ -131,20 +124,6 @@ export default function PanelBiometricos() {
       })),
     [d],
   );
-
-  // Rellena los tramos de 15 min sin entradas entre el primero y el último,
-  // para que el eje sea continuo.
-  const entradas = useMemo(() => {
-    const filas = d?.distribucion_entradas || [];
-    if (!filas.length) return [];
-    const mapa = Object.fromEntries(filas.map((f) => [f.tramo, f]));
-    const out = [];
-    for (let m = aMin(filas[0].tramo); m <= aMin(filas[filas.length - 1].tramo); m += 15) {
-      const t = aHora(m);
-      out.push(mapa[t] || { tramo: t, a_tiempo: 0, con_atraso: 0 });
-    }
-    return out;
-  }, [d]);
 
   const totalLaborable = porDia.reduce(
     (a, x) => a + x.puntuales + x.atrasos + x.salidas_anticipadas + x.incompletas,
@@ -240,59 +219,31 @@ export default function PanelBiometricos() {
               )}
             </Tarjeta>
 
-            <div className="grid lg:grid-cols-2 gap-6">
-              {/* Distribución de entradas */}
-              <Tarjeta
-                titulo="¿A qué hora llegan?"
-                subtitulo={
-                  horario
-                    ? `Entradas por tramos de 15 min · horario ${horario.hora_entrada} + ${horario.tolerancia_min} min de tolerancia`
-                    : "Entradas por tramos de 15 min"
-                }
-              >
-                {entradas.length ? (
-                  <ResponsiveContainer width="100%" height={260}>
-                    <BarChart data={entradas} margin={{ top: 8, right: 8, left: -16, bottom: 0 }} barCategoryGap={2}>
-                      <CartesianGrid vertical={false} stroke={C.grid} />
-                      <XAxis dataKey="tramo" {...ejeProps} />
-                      <YAxis allowDecimals={false} {...ejeProps} axisLine={false} />
-                      <Tooltip {...tooltipProps} labelFormatter={(t) => `Desde las ${t}`} />
-                      <Legend iconType="circle" wrapperStyle={{ fontSize: 13, color: C.texto }} />
-                      <Bar dataKey="a_tiempo" name="A tiempo" stackId="e" fill={C.puntual} stroke="#fff" strokeWidth={2} />
-                      <Bar dataKey="con_atraso" name="Con atraso" stackId="e" fill={C.atraso} stroke="#fff" strokeWidth={2} radius={[4, 4, 0, 0]} />
-                    </BarChart>
-                  </ResponsiveContainer>
-                ) : (
-                  <SinDatos />
-                )}
-              </Tarjeta>
-
-              {/* Atrasos por unidad */}
-              <Tarjeta titulo="Unidades con más atrasos" subtitulo="Cantidad de días con atraso en el período (top 10)">
-                {d?.unidades?.length ? (
-                  <ResponsiveContainer width="100%" height={Math.max(160, d.unidades.length * 40)}>
-                    <BarChart data={d.unidades} layout="vertical" margin={{ top: 0, right: 24, left: 8, bottom: 0 }}>
-                      <CartesianGrid horizontal={false} stroke={C.grid} />
-                      <XAxis type="number" allowDecimals={false} {...ejeProps} />
-                      <YAxis
-                        type="category"
-                        dataKey="unidad_organica"
-                        width={170}
-                        {...ejeProps}
-                        tickFormatter={(v) => (v && v.length > 24 ? `${v.slice(0, 23)}…` : v || "Sin unidad")}
-                      />
-                      <Tooltip
-                        {...tooltipProps}
-                        formatter={(v, _, p) => [`${v} día(s) · ${minutosATexto(p.payload.minutos)}`, "Atrasos"]}
-                      />
-                      <Bar dataKey="atrasos" name="Atrasos" fill={C.magnitud} radius={[0, 4, 4, 0]} barSize={18} />
-                    </BarChart>
-                  </ResponsiveContainer>
-                ) : (
-                  <SinDatos />
-                )}
-              </Tarjeta>
-            </div>
+            {/* Atrasos por unidad */}
+            <Tarjeta titulo="Unidades con más atrasos" subtitulo="Cantidad de días con atraso en el período (top 10)">
+              {d?.unidades?.length ? (
+                <ResponsiveContainer width="100%" height={Math.max(160, d.unidades.length * 40)}>
+                  <BarChart data={d.unidades} layout="vertical" margin={{ top: 0, right: 24, left: 8, bottom: 0 }}>
+                    <CartesianGrid horizontal={false} stroke={C.grid} />
+                    <XAxis type="number" allowDecimals={false} {...ejeProps} />
+                    <YAxis
+                      type="category"
+                      dataKey="unidad_organica"
+                      width={170}
+                      {...ejeProps}
+                      tickFormatter={(v) => (v && v.length > 24 ? `${v.slice(0, 23)}…` : v || "Sin unidad")}
+                    />
+                    <Tooltip
+                      {...tooltipProps}
+                      formatter={(v, _, p) => [`${v} día(s) · ${minutosATexto(p.payload.minutos)}`, "Atrasos"]}
+                    />
+                    <Bar dataKey="atrasos" name="Atrasos" fill={C.magnitud} radius={[0, 4, 4, 0]} barSize={18} />
+                  </BarChart>
+                </ResponsiveContainer>
+              ) : (
+                <SinDatos />
+              )}
+            </Tarjeta>
 
             {/* Personas con más atrasos */}
             <Tarjeta titulo="Personas con más atrasos" subtitulo="Top 10 del período">
