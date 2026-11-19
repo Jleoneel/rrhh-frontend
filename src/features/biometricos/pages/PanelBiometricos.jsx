@@ -18,6 +18,7 @@ import {
   CartesianGrid,
   Tooltip,
   Legend,
+  LabelList,
 } from "recharts";
 import api from "../../../shared/api/axios";
 import StatCard from "../../../shared/components/ui/StatCard";
@@ -44,6 +45,10 @@ const C = {
   eje: "#c3c2b7",
   texto: "#6b7280",
 };
+
+// Cuántas unidades mostrar por defecto en "Puntualidad por unidad" (las de
+// peor puntualidad); el resto con "Ver todas".
+const UNIDADES_VISIBLES = 10;
 
 const PRESETS_PANEL = PRESETS.filter((p) => ["semana", "mes", "30dias"].includes(p.id));
 
@@ -93,6 +98,7 @@ export default function PanelBiometricos() {
   const [d, setD] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [verTodasUnidades, setVerTodasUnidades] = useState(false);
 
   useEffect(() => {
     getHorario().then(setHorario).catch(() => setHorario(null));
@@ -124,6 +130,10 @@ export default function PanelBiometricos() {
       })),
     [d],
   );
+
+  const unidadesVisibles = verTodasUnidades
+    ? d?.unidades || []
+    : (d?.unidades || []).slice(0, UNIDADES_VISIBLES);
 
   const totalLaborable = porDia.reduce(
     (a, x) => a + x.puntuales + x.atrasos + x.salidas_anticipadas + x.incompletas,
@@ -219,25 +229,47 @@ export default function PanelBiometricos() {
               )}
             </Tarjeta>
 
-            {/* Atrasos por unidad */}
-            <Tarjeta titulo="Unidades con más atrasos" subtitulo="Cantidad de días con atraso en el período (top 10)">
-              {d?.unidades?.length ? (
-                <ResponsiveContainer width="100%" height={Math.max(160, d.unidades.length * 40)}>
-                  <BarChart data={d.unidades} layout="vertical" margin={{ top: 0, right: 24, left: 8, bottom: 0 }}>
+            {/* Puntualidad por unidad */}
+            <Tarjeta
+              titulo="Puntualidad por unidad"
+              subtitulo="% de días puntuales sobre los días laborables con marcación · de menor a mayor"
+              accion={
+                (d?.unidades?.length || 0) > UNIDADES_VISIBLES && (
+                  <button
+                    onClick={() => setVerTodasUnidades((v) => !v)}
+                    className="text-sm text-blue-600 hover:underline whitespace-nowrap"
+                  >
+                    {verTodasUnidades ? "Ver solo las 10 más bajas" : `Ver todas (${d.unidades.length})`}
+                  </button>
+                )
+              }
+            >
+              {unidadesVisibles.length ? (
+                <ResponsiveContainer width="100%" height={Math.max(140, unidadesVisibles.length * 40)}>
+                  <BarChart data={unidadesVisibles} layout="vertical" margin={{ top: 0, right: 48, left: 8, bottom: 0 }}>
                     <CartesianGrid horizontal={false} stroke={C.grid} />
-                    <XAxis type="number" allowDecimals={false} {...ejeProps} />
+                    <XAxis type="number" domain={[0, 100]} ticks={[0, 25, 50, 75, 100]}
+                      tickFormatter={(v) => `${v}%`} {...ejeProps} />
                     <YAxis
                       type="category"
                       dataKey="unidad_organica"
-                      width={170}
+                      width={200}
                       {...ejeProps}
-                      tickFormatter={(v) => (v && v.length > 24 ? `${v.slice(0, 23)}…` : v || "Sin unidad")}
+                      tickFormatter={(v) => (v && v.length > 28 ? `${v.slice(0, 27)}…` : v || "Sin unidad")}
                     />
                     <Tooltip
                       {...tooltipProps}
-                      formatter={(v, _, p) => [`${v} día(s) · ${minutosATexto(p.payload.minutos)}`, "Atrasos"]}
+                      labelFormatter={(v) => v || "Sin unidad"}
+                      formatter={(v, _, p) => [
+                        `${v}% · ${p.payload.puntuales} de ${p.payload.registros} día(s) · ${p.payload.personas} persona(s) · ${p.payload.atrasos} con atraso · ${p.payload.incompletas} incompleto(s)`,
+                        "Puntualidad",
+                      ]}
                     />
-                    <Bar dataKey="atrasos" name="Atrasos" fill={C.magnitud} radius={[0, 4, 4, 0]} barSize={18} />
+                    <Bar dataKey="porcentaje_puntual" name="Puntualidad" fill={C.magnitud} radius={[0, 4, 4, 0]} barSize={18}
+                      minPointSize={2}>
+                      <LabelList dataKey="porcentaje_puntual" position="right"
+                        formatter={(v) => `${v}%`} style={{ fill: C.texto, fontSize: 12 }} />
+                    </Bar>
                   </BarChart>
                 </ResponsiveContainer>
               ) : (
