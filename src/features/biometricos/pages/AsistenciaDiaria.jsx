@@ -159,7 +159,10 @@ export default function AsistenciaDiaria() {
         ],
         filas: filas.map((f, i) => [
           f.fecha,
-          formatearFecha(f.fecha, { weekday: "long" }),
+          (() => {
+            const dia = formatearFecha(f.fecha, { weekday: "long" });
+            return dia.charAt(0).toUpperCase() + dia.slice(1);
+          })(),
           f.cedula,
           f.nombres,
           f.unidad_organica || "",
@@ -218,6 +221,7 @@ export default function AsistenciaDiaria() {
         ["Régimen incluido", horario?.regimen_laboral || ""],
         ["Almuerzo descontado", horario ? `${horario.almuerzo_inicio} a ${horario.almuerzo_fin}` : ""],
         ["Entrada / salida", "Primera y última marcación del día"],
+        ["Jornada en curso", horario ? `El día de hoy, antes de las ${horario.hora_salida}, solo se registra la entrada (estado En jornada); la salida se calcula pasada esa hora` : ""],
         ["Una sola marcación", "Antes de la mitad de la jornada cuenta como entrada (Sin salida); desde la mitad, como salida (Sin entrada)"],
         ["Marcaciones repetidas", horario ? `Separadas por menos de ${horario.margen_duplicado_min} min cuentan como una` : ""],
         ["No incluye", "Días sin ninguna marcación (ausencias), permisos ni vacaciones; IDs de biométrico sin mapear"],
