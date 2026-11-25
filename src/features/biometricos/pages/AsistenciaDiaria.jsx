@@ -42,6 +42,7 @@ const ESTADOS_FILTRO = [
   { value: "incompleta", label: "Incompleta (sin entrada/salida)" },
   { value: "con_permiso", label: "Con permiso o vacaciones" },
   { value: "justificado", label: "Justificado (vacaciones / permiso de jornada)" },
+  { value: "marco_en_vacaciones", label: "Marcó estando de vacaciones" },
   { value: "no_laborable", label: "Día no laborable" },
 ];
 
@@ -221,6 +222,7 @@ export default function AsistenciaDiaria() {
           { titulo: "Días no laborables con marcación", ancho: 13 },
           { titulo: "Horas de permiso (h:mm)", ancho: 12 },
           { titulo: "Permisos no utilizados", ancho: 11 },
+          { titulo: "Días que marcó estando de vacaciones", ancho: 13 },
           { titulo: "Horas trabajadas (h:mm)", ancho: 13 },
         ],
         filas: resumenServ.map((r) => [
@@ -228,12 +230,15 @@ export default function AsistenciaDiaria() {
           r.dias_laborables, r.dias_puntuales, r.dias_atraso, r.minutos_atraso,
           r.dias_salida_anticipada, r.minutos_salida_anticipada, r.dias_incompletos,
           r.dias_justificados, r.dias_no_laborables, minutosAHHMM(r.minutos_permiso),
-          r.permisos_no_utilizados, minutosAHHMM(r.minutos_trabajados),
+          r.permisos_no_utilizados, r.dias_marco_en_vacaciones, minutosAHHMM(r.minutos_trabajados),
         ]),
-        estiloCelda: (i, c) =>
-          (c === 5 || c === 6) && resumenServ[i].dias_atraso > 0
-            ? { texto: COLOR_TIPO.atraso.texto, bold: true }
-            : undefined,
+        estiloCelda: (i, c) => {
+          if ((c === 5 || c === 6) && resumenServ[i].dias_atraso > 0)
+            return { texto: COLOR_TIPO.atraso.texto, bold: true };
+          if (c === 14 && resumenServ[i].dias_marco_en_vacaciones > 0)
+            return { texto: COLOR_TIPO.alerta.texto, bold: true };
+          return undefined;
+        },
       });
 
       const dias = horario?.dias_laborables
@@ -252,6 +257,7 @@ export default function AsistenciaDiaria() {
         ["Permisos por horas", "Solo los APROBADOS justifican; los pendientes se informan. Un permiso al inicio de la jornada corre la entrada esperada a su fin (con la misma tolerancia); uno al final adelanta la salida esperada a su inicio; los de mitad de jornada se descuentan de las horas trabajadas"],
         ["Vacaciones / permiso con cargo", "Solo los APROBADOS: el día queda justificado y no cuenta para puntualidad, atrasos ni incompletos"],
         ["Permiso no utilizado", "Tenía permiso al inicio (o final) de la jornada pero marcó a la hora normal"],
+        ["Marcó estando de vacaciones", "Día hábil con vacaciones o permiso con cargo APROBADO en el que hubo marcación: revisar si las tomó realmente (no se descuenta nada automáticamente)"],
         ["No incluye", "Días sin ninguna marcación (ausencias, o vacaciones y permisos sin marcación); IDs de biométrico sin mapear"],
         ["Generado", new Date().toLocaleString("es-ES")],
       ]);

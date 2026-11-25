@@ -102,11 +102,9 @@ export function etiquetasDia(r) {
     ["COMPLETA", "EN_JORNADA"].includes(r.estado);
   if (puntual) out.push({ tipo: "puntual", texto: "Puntual" });
   if (r.estado === "NO_LABORABLE") out.push({ tipo: "neutro", texto: "No laborable" });
-  if (r.estado === "VACACIONES") {
+  if (r.estado === "VACACIONES")
     out.push({ tipo: "justificado", texto: textoVacacion(r.vacacion_tipo) });
-    // Asistencia solo lista días con marcación: si está aquí, marcó.
-    out.push({ tipo: "alerta", texto: "Marcó estando de vacaciones" });
-  }
+  if (r.marco_en_vacaciones) out.push({ tipo: "alerta", texto: "Marcó estando de vacaciones" });
   if (r.estado === "PERMISO_JORNADA")
     out.push({ tipo: "justificado", texto: "Permiso de jornada completa" });
   if (r.estado === "SIN_ENTRADA") out.push({ tipo: "incompleta", texto: "Sin entrada" });
