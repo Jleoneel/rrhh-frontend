@@ -39,6 +39,10 @@ export default function HorarioTemporal() {
         hora_salida: form.hora_salida,
         tolerancia_min: Number(form.tolerancia_min),
         margen_duplicado_min: Number(form.margen_duplicado_min),
+        almuerzo_min: Number(form.almuerzo_min),
+        almuerzo_max_min: Number(form.almuerzo_max_min),
+        almuerzo_desde: form.almuerzo_desde,
+        almuerzo_hasta: form.almuerzo_hasta,
         dias_laborables: form.dias_laborables,
         regimen_laboral_id: form.regimen_laboral_id,
       });
@@ -140,9 +144,37 @@ export default function HorarioTemporal() {
               <span className="text-xs text-gray-400">Los servidores de otros regímenes no cuentan en Asistencia ni en el Panel.</span>
             </label>
 
-            <div className="flex items-center gap-2 text-sm text-gray-600 bg-gray-50 rounded-xl px-4 py-3 border border-gray-200">
-              <Utensils size={16} className="text-gray-400" />
-              Almuerzo institucional {form.almuerzo_inicio}–{form.almuerzo_fin}: se descuenta de las horas trabajadas.
+            <div className="rounded-xl border border-gray-200 p-4 space-y-4">
+              <div className="flex items-center gap-2 text-sm font-semibold text-gray-800">
+                <Utensils size={16} className="text-gray-400" /> Almuerzo
+              </div>
+              <p className="text-xs text-gray-500">
+                Marcarlo no es obligatorio y cada servidor almuerza a su hora. Dos marcaciones seguidas entre la entrada
+                y la salida, dentro de la franja y separadas como máximo por la separación indicada, se toman como salida
+                y regreso de almuerzo. Si no lo marca, se descuenta la duración permitida.
+              </p>
+              <div className="grid sm:grid-cols-2 gap-5">
+                <label className="block">
+                  <span className="text-sm font-medium text-gray-700">Franja: desde</span>
+                  <input type="time" value={form.almuerzo_desde} onChange={(e) => set("almuerzo_desde")(e.target.value)} className={`${inputCls} mt-1`} />
+                </label>
+                <label className="block">
+                  <span className="text-sm font-medium text-gray-700">Franja: hasta</span>
+                  <input type="time" value={form.almuerzo_hasta} onChange={(e) => set("almuerzo_hasta")(e.target.value)} className={`${inputCls} mt-1`} />
+                </label>
+                <label className="block">
+                  <span className="text-sm font-medium text-gray-700">Duración permitida (min)</span>
+                  <input type="number" min="0" max="240" value={form.almuerzo_min}
+                    onChange={(e) => set("almuerzo_min")(e.target.value)} className={`${inputCls} mt-1`} />
+                  <span className="text-xs text-gray-400">Lo que pase de esto se informa como "almuerzo excedido" (no es atraso).</span>
+                </label>
+                <label className="block">
+                  <span className="text-sm font-medium text-gray-700">Separación máxima entre marcaciones (min)</span>
+                  <input type="number" min="1" max="240" value={form.almuerzo_max_min}
+                    onChange={(e) => set("almuerzo_max_min")(e.target.value)} className={`${inputCls} mt-1`} />
+                  <span className="text-xs text-gray-400">Dos marcaciones más separadas que esto no se consideran almuerzo.</span>
+                </label>
+              </div>
             </div>
 
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pt-2 border-t border-gray-100">

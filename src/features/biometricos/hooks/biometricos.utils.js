@@ -95,6 +95,22 @@ export const textoPermisos = (permisos) =>
 // Excel, para que ambos digan exactamente lo mismo. "puntual" sigue el
 // mismo criterio que FILTRO_ESTADO.puntual del backend. Solo los permisos
 // y vacaciones APROBADOS justifican; los pendientes solo se informan.
+// Clasificación de cada marcación del día (la calcula el backend).
+export const TIPO_MARCACION = {
+  ENTRADA: { texto: "Entrada", cls: "bg-green-50 text-green-700 border-green-200" },
+  SALIDA_ALMUERZO: { texto: "Salida a almuerzo", cls: "bg-amber-50 text-amber-800 border-amber-200" },
+  REGRESO_ALMUERZO: { texto: "Regreso de almuerzo", cls: "bg-amber-50 text-amber-800 border-amber-200" },
+  SALIDA: { texto: "Salida", cls: "bg-slate-100 text-slate-700 border-slate-200" },
+  OTRA: { texto: "Otra marcación", cls: "bg-gray-50 text-gray-600 border-gray-200" },
+  DUPLICADA: { texto: "Repetida", cls: "bg-gray-50 text-gray-400 border-dashed border-gray-300" },
+};
+
+// "08:00 Entrada; 13:30 Salida a almuerzo; ..." (para Excel).
+export const textoMarcacionesDia = (marcaciones) =>
+  (marcaciones || [])
+    .map((m) => `${m.hora.slice(0, 5)} ${TIPO_MARCACION[m.tipo]?.texto || m.tipo}`)
+    .join("; ");
+
 export function etiquetasDia(r) {
   const out = [];
   const puntual =
@@ -109,8 +125,10 @@ export function etiquetasDia(r) {
     out.push({ tipo: "justificado", texto: "Permiso de jornada completa" });
   if (r.estado === "SIN_ENTRADA") out.push({ tipo: "incompleta", texto: "Sin entrada" });
   if (r.estado === "SIN_SALIDA") out.push({ tipo: "incompleta", texto: "Sin salida" });
+  if (r.estado === "SIN_SALIDA" && r.salida_no_marcada_tras_almuerzo)
+    out.push({ tipo: "info", texto: "Última marcación: regreso de almuerzo" });
   if (r.estado === "EN_JORNADA") out.push({ tipo: "info", texto: "En jornada" });
-  if (r.atraso_min > 0) out.push({ tipo: "atraso", texto: `Atraso ${r.atraso_min} min` });
+  if (r.atraso_min > 0) out.push({ tipo: "atraso", texto: `Atraso ${minutosATexto(r.atraso_min)}` });
   if (r.salida_anticipada_min > 0)
     out.push({ tipo: "anticipada", texto: `Salida anticipada ${minutosATexto(r.salida_anticipada_min)}` });
   if (r.estado !== "PERMISO_JORNADA")
@@ -124,6 +142,8 @@ export function etiquetasDia(r) {
   if (r.vacacion_pendiente_tipo)
     out.push({ tipo: "pendiente", texto: `${textoVacacion(r.vacacion_pendiente_tipo)} pendiente de aprobación` });
   if (r.permiso_no_utilizado) out.push({ tipo: "alerta", texto: "Permiso no utilizado" });
+  if (r.almuerzo_excedido_min > 0)
+    out.push({ tipo: "alerta", texto: `Almuerzo excedido ${minutosATexto(r.almuerzo_excedido_min)}` });
   return out;
 }
 
