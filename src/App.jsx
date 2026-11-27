@@ -25,6 +25,7 @@ import Marcaciones from "./features/biometricos/pages/Marcaciones";
 import MapeoIds from "./features/biometricos/pages/MapeoIds";
 import Dispositivos from "./features/biometricos/pages/Dispositivos";
 import HorarioTemporal from "./features/biometricos/pages/HorarioTemporal";
+import Auditoria from "./features/auditoria/pages/Auditoria";
 
 
 export default function App() {
@@ -61,6 +62,7 @@ export default function App() {
         <Route path="/biometricos/mapeo" element={<MapeoIds />} />
         <Route path="/biometricos/dispositivos" element={<Dispositivos />} />
         <Route path="/biometricos/horario" element={<HorarioTemporal />} />
+        <Route path="/auditoria" element={<Auditoria />} />
       </Route>
 
       {/* RUTAS SERVIDORES */}
