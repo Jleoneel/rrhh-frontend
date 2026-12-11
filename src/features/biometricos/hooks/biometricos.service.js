@@ -39,3 +39,5 @@ export const exportarAsistencia = (params) =>
 
 export const exportarMarcaciones = (params) =>
   api.get(`/biometricos/marcaciones/exportar?${qs(params)}`).then((r) => r.data);
+
+export const getComandos = () => api.get("/biometricos/comandos").then((r) => r.data);
