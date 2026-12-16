@@ -58,11 +58,11 @@ export const toggleOmitirJefeSuperior = (unidadId, omitir) =>
       omitir,
     })
     .then((r) => r.data);
-export const asignarServidorAUnidad = (unidadId, servidorId) =>
+// 01B.4A (Q-D1-1): `cuerpo` = cuerpoTraslado(opción elegida) de
+// busquedaTraslado.js, con la unidad de origen vista (concurrencia optimista).
+export const asignarServidorAUnidad = (unidadId, cuerpo) =>
   api
-    .post(`/permisos/unidades-organicas/${unidadId}/asignar-servidor`, {
-      servidor_id: servidorId,
-    })
+    .post(`/permisos/unidades-organicas/${unidadId}/asignar-servidor`, cuerpo)
     .then((r) => r.data);
 export const getServidoresDeUnidad = (unidadId) =>
   api

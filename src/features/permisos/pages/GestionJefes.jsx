@@ -38,6 +38,12 @@ import {
   actualizarConfiguracionNotificaciones,
 } from "../hooks/permisos.uath.service";
 import { cargarGestionJefes } from "../cargaGestionJefes";
+import {
+  crearBuscadorTraslado,
+  MIN_BUSQUEDA_TRASLADO,
+  cuerpoTraslado,
+  esTrasladoDesactualizado,
+} from "../busquedaTraslado";
 
 const Badge = ({ children, variant = "default" }) => {
   const variants = {
@@ -67,13 +73,11 @@ export default function GestionJefes() {
 
   const [unidades, setUnidades] = useState([]);
   const [firmantes, setFirmantes] = useState([]);
-  const [todosServidores, setTodosServidores] = useState([]);
   // 01B.4B (B-02): funciones de la pantalla según las atribuciones del cargo
   // (las decide el backend; ver cargaGestionJefes.js). Mientras carga, no se
   // ofrece ninguna función reservada.
   const [capacidades, setCapacidades] = useState({
     asignarJefaturas: false,
-    listarCuentasServidor: false,
   });
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
@@ -109,6 +113,11 @@ export default function GestionJefes() {
   const [unidadParaAsignar, setUnidadParaAsignar] = useState(null);
   const [servidorSeleccionado, setServidorSeleccionado] = useState(null);
   const [filtroSelectServidor, setFiltroSelectServidor] = useState("");
+  // 01B.4A (A-05): búsqueda en el servidor con datos mínimos (busquedaTraslado.js).
+  const [busqueda, setBusqueda] = useState({ estado: "inactivo", opciones: [] });
+  const [servidorSeleccionadoOpcion, setServidorSeleccionadoOpcion] = useState(null);
+  const [buscador] = useState(() => crearBuscadorTraslado({ api, alCambiar: setBusqueda }));
+  const trasladoDisponible = busqueda.estado !== "no-disponible";
   const [submittingAsignar, setSubmittingAsignar] = useState(false);
   const [tabModalAsignar, setTabModalAsignar] = useState("asignar");
   const [servidoresUnidad, setServidoresUnidad] = useState([]);
@@ -136,7 +145,6 @@ export default function GestionJefes() {
       const datos = await cargarGestionJefes(api, { mostrarTodas });
       setUnidades(datos.unidades);
       setFirmantes(datos.firmantes);
-      setTodosServidores(datos.servidores);
       setPosiblesDuplicados(datos.duplicados);
       setCapacidades(datos.capacidades);
     } catch (err) {
@@ -440,7 +448,9 @@ export default function GestionJefes() {
   const abrirModalAsignarServidor = (unidad) => {
     setUnidadParaAsignar(unidad);
     setServidorSeleccionado(null);
+    setServidorSeleccionadoOpcion(null);
     setFiltroSelectServidor("");
+    buscador.reiniciar();
     setTabModalAsignar("asignar");
     setServidoresUnidad([]);
     setModalAsignarServidor(true);
@@ -466,22 +476,10 @@ export default function GestionJefes() {
     }
   };
 
-  const opcionesServidores = useMemo(() => {
-    // Solo mostrar opciones a partir de 5 caracteres, mismo criterio que
-    // en Gestión de Permisos, para no listar 748 servidores de una vez.
-    if (filtroSelectServidor.length < 5) return [];
-    const searchLower = filtroSelectServidor.toLowerCase();
-    return todosServidores
-      .filter(
-        (s) =>
-          s.cedula.toLowerCase().includes(searchLower) ||
-          s.nombres.toLowerCase().includes(searchLower),
-      )
-      .map((s) => ({
-        value: s.servidor_id,
-        label: `${s.nombres} — ${s.cedula}${s.unidad_organica ? ` (actualmente: ${s.unidad_organica})` : ""}`,
-      }));
-  }, [filtroSelectServidor, todosServidores]);
+  const cambiarTextoBusqueda = (val) => {
+    setFiltroSelectServidor(val || "");
+    buscador.buscar(val || "", unidadParaAsignar?.id ?? null);
+  };
 
   const handleAsignarServidor = async () => {
     if (!servidorSeleccionado) {
@@ -497,7 +495,7 @@ export default function GestionJefes() {
     }
     setSubmittingAsignar(true);
     try {
-      await asignarServidorAUnidad(unidadParaAsignar.id, servidorSeleccionado);
+      await asignarServidorAUnidad(unidadParaAsignar.id, cuerpoTraslado(servidorSeleccionadoOpcion));
       Swal.fire({
         toast: true,
         icon: "success",
@@ -509,8 +507,17 @@ export default function GestionJefes() {
         color: "#1f2937",
       });
       setModalAsignarServidor(false);
+      buscador.reiniciar();
       cargarDatos();
     } catch (err) {
+      // Q-D1-1: otro traslado cambió la unidad del servidor; la selección ya
+      // no refleja su situación y hay que volver a buscarlo.
+      if (esTrasladoDesactualizado(err)) {
+        setServidorSeleccionado(null);
+        setServidorSeleccionadoOpcion(null);
+        setFiltroSelectServidor("");
+        buscador.reiniciar();
+      }
       Swal.fire({
         icon: "error",
         title: "Error",
@@ -1368,13 +1375,12 @@ export default function GestionJefes() {
               </div>
             </div>
 
-            {tabModalAsignar === "asignar" && !capacidades.listarCuentasServidor ? (
+            {tabModalAsignar === "asignar" && !trasladoDisponible ? (
               <div className="p-6">
                 <p className="text-sm text-gray-600">
-                  El listado de cuentas de servidores para elegir a quién
-                  trasladar solo está disponible para el Administrador del
-                  Sistema y el Responsable UATH. Puede consultar los servidores
-                  de esta unidad en la otra pestaña.
+                  El traslado de servidores no está disponible para su cargo.
+                  Puede consultar los servidores de esta unidad en la otra
+                  pestaña.
                 </p>
               </div>
             ) : tabModalAsignar === "asignar" ? (
@@ -1383,20 +1389,27 @@ export default function GestionJefes() {
                   label="Servidor"
                   required
                   placeholder="Escribe cédula o nombres (5+ caracteres)..."
-                  options={opcionesServidores}
-                  value={
-                    todosServidores
-                      .map((s) => ({
-                        value: s.servidor_id,
-                        label: `${s.nombres} — ${s.cedula}`,
-                      }))
-                      .find((o) => o.value === servidorSeleccionado) || null
-                  }
-                  onChange={(opt) => setServidorSeleccionado(opt?.value || null)}
-                  onInputChange={(val) => setFiltroSelectServidor(val || "")}
+                  options={busqueda.opciones}
+                  isLoading={busqueda.estado === "buscando"}
+                  value={servidorSeleccionadoOpcion}
+                  onChange={(opt) => {
+                    setServidorSeleccionado(opt?.value || null);
+                    setServidorSeleccionadoOpcion(opt || null);
+                  }}
+                  onInputChange={(val, meta) => {
+                    // react-select vacía el texto al elegir o al salir del
+                    // campo: solo se busca lo que escribe la persona.
+                    if (!meta || meta.action === "input-change") cambiarTextoBusqueda(val);
+                  }}
                 />
-                {filtroSelectServidor.length > 0 &&
-                  filtroSelectServidor.length < 5 && (
+                {busqueda.estado === "error" && (
+                  <p className="text-xs text-red-600 mt-2 flex items-center gap-1">
+                    <AlertCircle size={12} /> No se pudo realizar la búsqueda.
+                    Inténtelo de nuevo.
+                  </p>
+                )}
+                {filtroSelectServidor.trim().length > 0 &&
+                  filtroSelectServidor.trim().length < MIN_BUSQUEDA_TRASLADO && (
                     <p className="text-xs text-amber-600 mt-2 flex items-center gap-1">
                       <AlertCircle size={12} /> Escribe al menos 5 caracteres de
                       cédula o nombres para ver resultados
@@ -1481,7 +1494,7 @@ export default function GestionJefes() {
                   </button>
                   <button
                     onClick={handleAsignarServidor}
-                    disabled={submittingAsignar || !capacidades.listarCuentasServidor}
+                    disabled={submittingAsignar || !trasladoDisponible}
                     className="flex-1 px-4 py-3 bg-linear-to-r from-green-600 to-green-700 text-white rounded-xl font-medium hover:from-green-700 hover:to-green-800 transition-all shadow-lg disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
                   >
                     {submittingAsignar ? (

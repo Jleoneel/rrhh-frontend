@@ -170,10 +170,10 @@ const DATOS = {
   [RUTAS_GESTION_JEFES.jefes(false)]: [{ id: "u1", unidad_organica: "UNIDAD FICTICIA", jefe_id: null }],
   [RUTAS_GESTION_JEFES.jefes(true)]: [{ id: "u1", unidad_organica: "UNIDAD FICTICIA", jefe_id: null }, { id: "u2", unidad_organica: "UNIDAD FICTICIA INACTIVA", jefe_id: null }],
   [RUTAS_GESTION_JEFES.firmantes]: [{ id: "f1", nombre: "FIRMANTE FICTICIO", cargo_nombre: "CARGO FICTICIO" }],
-  [RUTAS_GESTION_JEFES.cuentasServidor]: { data: [{ servidor_id: "s1", nombres: "SERVIDOR FICTICIO", cedula: "9999999999" }] },
   [RUTAS_GESTION_JEFES.duplicados]: [],
 };
-const RESERVADAS = new Set([RUTAS_GESTION_JEFES.firmantes, RUTAS_GESTION_JEFES.cuentasServidor]);
+// 01B.4A (A-05): la carga ya no pide la lista de cuentas de servidor.
+const RESERVADAS = new Set([RUTAS_GESTION_JEFES.firmantes]);
 function apiPorCargo(cargo, fallos = {}) {
   const pedidas = [];
   return {
@@ -196,17 +196,18 @@ describe("B-02 — Gestión de Jefes según las atribuciones del cargo (cliente)
     assert.deepEqual(d.unidades, DATOS[RUTAS_GESTION_JEFES.jefes(false)]);
     assert.deepEqual(d.duplicados, []);
     assert.deepEqual(d.firmantes, []);
-    assert.deepEqual(d.servidores, []);
-    assert.deepEqual(d.capacidades, { asignarJefaturas: false, listarCuentasServidor: false });
-    assert.equal(api.pedidas.length, 4, "no hace peticiones adicionales");
+    assert.deepEqual(d.capacidades, { asignarJefaturas: false });
+    assert.equal(api.pedidas.length, 3, "no hace peticiones adicionales");
+    assert.ok(!api.pedidas.some((r) => r.includes("usuarios-servidor")), "01B.4A: sin lista de cuentas");
   });
 
-  test("ADM/RESP: carga todo y habilita asignar jefaturas y listar cuentas", async () => {
-    const d = await cargarGestionJefes(apiPorCargo("RESP"), { mostrarTodas: true });
+  test("ADM/RESP: carga todo y habilita asignar jefaturas, sin pedir la lista de cuentas (01B.4A)", async () => {
+    const api = apiPorCargo("RESP");
+    const d = await cargarGestionJefes(api, { mostrarTodas: true });
     assert.equal(d.unidades.length, 2, "?todas=true");
     assert.equal(d.firmantes.length, 1);
-    assert.deepEqual(d.servidores.map((s) => s.servidor_id), ["s1"]);
-    assert.deepEqual(d.capacidades, { asignarJefaturas: true, listarCuentasServidor: true });
+    assert.deepEqual(d.capacidades, { asignarJefaturas: true });
+    assert.ok(!api.pedidas.some((r) => r.includes("usuarios-servidor")));
   });
 
   test("errores reales NO se ocultan: 500 o red en una lista reservada, 403 en la carga obligatoria, y un cargo sin acceso (servidor)", async () => {
@@ -215,7 +216,7 @@ describe("B-02 — Gestión de Jefes según las atribuciones del cargo (cliente)
       (e) => e.response.status === 500,
     );
     await assert.rejects(
-      cargarGestionJefes(apiPorCargo("ASIS", { [RUTAS_GESTION_JEFES.cuentasServidor]: () => new Error("Network Error") })),
+      cargarGestionJefes(apiPorCargo("ASIS", { [RUTAS_GESTION_JEFES.firmantes]: () => new Error("Network Error") })),
       /Network Error/,
     );
     await assert.rejects(
@@ -231,8 +232,8 @@ describe("B-02 — Gestión de Jefes según las atribuciones del cargo (cliente)
 
   test("las rutas de carga coinciden con las comprobadas en la regresión del backend", () => {
     assert.deepEqual(
-      [RUTAS_GESTION_JEFES.jefes(false), RUTAS_GESTION_JEFES.duplicados, RUTAS_GESTION_JEFES.firmantes, RUTAS_GESTION_JEFES.cuentasServidor],
-      ["/permisos/jefes", "/permisos/unidades-posibles-duplicados", "/permisos/firmantes-disponibles", "/permisos/usuarios-servidor?limit=1000"],
+      [RUTAS_GESTION_JEFES.jefes(false), RUTAS_GESTION_JEFES.duplicados, RUTAS_GESTION_JEFES.firmantes],
+      ["/permisos/jefes", "/permisos/unidades-posibles-duplicados", "/permisos/firmantes-disponibles"],
     );
   });
 });

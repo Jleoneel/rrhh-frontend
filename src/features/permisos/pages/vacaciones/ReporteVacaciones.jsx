@@ -22,6 +22,13 @@ import {
   FileArchive,
 } from "lucide-react";
 import api from "../../../../shared/api/axios";
+import {
+  accionDocumentoFila,
+  tieneDocumentoDisponible,
+  TEXTO_SIN_ACCESO_DOCUMENTO,
+  AYUDA_SIN_ACCESO_DOCUMENTO,
+  AYUDA_ZIP_DOCUMENTAL,
+} from "../../documentosVacacion";
 import Swal from "sweetalert2";
 // xlsx-js-style (no "xlsx" a secas, que ignora en silencio cualquier
 // estilo) — mismo fork que usa Cronograma de Vacaciones, para que el
@@ -352,6 +359,8 @@ export default function ReporteVacaciones() {
   };
 
   const handleDescargarPdf = async (v) => {
+    // B-01: una fila solo operativa no tiene descarga (el backend la denegaría).
+    if (!tieneDocumentoDisponible(v)) return;
     try {
       const token = localStorage.getItem("token");
       const base = import.meta.env.VITE_API_URL;
@@ -719,7 +728,7 @@ export default function ReporteVacaciones() {
             <button
               onClick={handleDescargarTodosPdf}
               disabled={descargandoZip}
-              title="Descarga en un .zip el PDF de cada solicitud filtrada"
+              title={AYUDA_ZIP_DOCUMENTAL}
               className="flex items-center gap-2 px-4 py-2.5 bg-slate-700 text-white rounded-xl hover:bg-slate-800 transition-all shadow-md text-sm font-medium disabled:opacity-60 disabled:cursor-not-allowed"
             >
               {descargandoZip ? (
@@ -889,8 +898,9 @@ export default function ReporteVacaciones() {
                         <ObservacionPopover texto={v.observacion} />
                       </td>
                       <td className="px-6 py-4">
-                        {v.estado.startsWith("PENDIENTE") ||
-                        v.estado === "APROBADO" ? (
+                        {/* B-01: alcance operativo (la fila) frente a
+                            documental (el PDF), según documento_disponible */}
+                        {accionDocumentoFila(v) === "DESCARGAR" ? (
                           <button
                             onClick={() => handleDescargarPdf(v)}
                             className="flex items-center gap-1.5 px-3 py-1.5 bg-linear-to-r from-green-600 to-green-700 text-white rounded-lg hover:from-green-700 hover:to-green-800 transition-all shadow-md hover:shadow-lg text-xs font-medium"
@@ -899,6 +909,13 @@ export default function ReporteVacaciones() {
                             <Download size={13} />
                             PDF
                           </button>
+                        ) : accionDocumentoFila(v) === "SIN_ACCESO" ? (
+                          <span
+                            className="text-xs text-gray-400"
+                            title={AYUDA_SIN_ACCESO_DOCUMENTO}
+                          >
+                            {TEXTO_SIN_ACCESO_DOCUMENTO}
+                          </span>
                         ) : null}
                       </td>
                     </tr>

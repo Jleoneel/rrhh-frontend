@@ -25,6 +25,7 @@ import {
 } from "lucide-react";
 import LogoutButton from "./logoutButton";
 import { useAuth } from "../../../features/auth/AuthContext";
+import { verCronogramaVacaciones } from "./menuAlcance";
 import { useNotificacionesCtx } from "../../../features/notificaciones/context/NotificacionesContext";
 import { useState, useEffect } from "react";
 
@@ -105,6 +106,13 @@ export default function Sidebar() {
     "TRABAJADORA SOCIAL INSTITUCIONAL",
     "ANALISTA DE TALENTO HUMANO",
   ].includes(cargoNombre);
+  const verCronograma = verCronogramaVacaciones({
+    esAdmin,
+    esJefe: es_jefe === true,
+    esGerente,
+    esAsistenteUATH,
+    esResponsableUATH,
+  });
 
   const menuItems =
     tipoUsuario === "SERVIDOR"
@@ -169,8 +177,9 @@ export default function Sidebar() {
                   icon: <Calendar size={16} />,
                 },
                 // No todo "JEFE DE AREA" está asignado como jefe_id/jefe_superior_id
-                // de una unidad todavía — es_jefe lo confirma caso por caso.
-                ...(es_jefe || esAdmin
+                // de una unidad todavía — es_jefe lo confirma caso por caso
+                // (menuAlcance.js, mismo criterio que el backend).
+                ...(verCronograma
                   ? [
                       {
                         title: "Cronograma de Vacaciones",
@@ -251,7 +260,8 @@ export default function Sidebar() {
                     path: "/permisos/mis-vacaciones",
                     icon: <Calendar size={16} />,
                   },
-                  ...(es_jefe || esAdmin
+                  // 01B.4A: el Gerente lee el cronograma de todas las unidades.
+                  ...(verCronograma
                     ? [
                         {
                           title: "Cronograma de Vacaciones",
@@ -341,9 +351,9 @@ export default function Sidebar() {
                 title: "Vacaciones",
                 icon: <Umbrella size={20} />,
                 submenu: [
-                  // Visible para todos los firmantes, pero el backend acota
-                  // los resultados a su propia unidad salvo UATH/Admin (ver
-                  // tieneAccesoTotal en vac-bandeja.routes.js)
+                  // Visible para todos los firmantes; el backend acota los
+                  // resultados por cargo, unidades y participación (01B.4A,
+                  // alcance.js; ver vac-bandeja.routes.js)
                   {
                     title: "Reporte Vacaciones",
                     path: "/permisos/reporte-vacaciones",
@@ -365,10 +375,10 @@ export default function Sidebar() {
                       ]
                     : []),
                   // Cronograma para jefes, UATH (asistente/analista),
-                  // Responsable UATH y el admin — mismo criterio de acceso
-                  // total que ya usa el backend (tieneAccesoTotal en
-                  // cronogramaVacaciones.routes.js).
-                  ...(es_jefe || esAdmin || esAsistenteUATH || esResponsableUATH
+                  // Responsable UATH, Gerente y el admin — mismo criterio que
+                  // el backend (lecturaGlobal en cronogramaVacaciones.routes.js;
+                  // menuAlcance.js).
+                  ...(verCronograma
                     ? [
                         {
                           title: "Cronograma de Vacaciones",
