@@ -33,11 +33,11 @@ import {
   toggleActivoUnidad,
   toggleOmitirJefeSuperior,
   actualizarDiasVacacionServidor,
-  getPosiblesDuplicados,
   descartarDuplicado,
   getConfiguracionNotificaciones,
   actualizarConfiguracionNotificaciones,
 } from "../hooks/permisos.uath.service";
+import { cargarGestionJefes } from "../cargaGestionJefes";
 
 const Badge = ({ children, variant = "default" }) => {
   const variants = {
@@ -68,6 +68,13 @@ export default function GestionJefes() {
   const [unidades, setUnidades] = useState([]);
   const [firmantes, setFirmantes] = useState([]);
   const [todosServidores, setTodosServidores] = useState([]);
+  // 01B.4B (B-02): funciones de la pantalla según las atribuciones del cargo
+  // (las decide el backend; ver cargaGestionJefes.js). Mientras carga, no se
+  // ofrece ninguna función reservada.
+  const [capacidades, setCapacidades] = useState({
+    asignarJefaturas: false,
+    listarCuentasServidor: false,
+  });
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
   const [mostrarTodas, setMostrarTodas] = useState(false);
@@ -124,21 +131,14 @@ export default function GestionJefes() {
   const cargarDatos = async () => {
     setLoading(true);
     try {
-      const [unidadesData, firmantesData, servidoresData, duplicadosData] =
-        await Promise.all([
-          api
-            .get(`/permisos/jefes${mostrarTodas ? "?todas=true" : ""}`)
-            .then((r) => r.data),
-          api.get("/permisos/firmantes-disponibles").then((r) => r.data),
-          api
-            .get("/permisos/usuarios-servidor?limit=1000")
-            .then((r) => r.data),
-          getPosiblesDuplicados(),
-        ]);
-      setUnidades(unidadesData);
-      setFirmantes(firmantesData);
-      setTodosServidores(servidoresData.data || []);
-      setPosiblesDuplicados(duplicadosData);
+      // 01B.4B (B-02): firmantes y cuentas de servidor son de ADM y RESP; para
+      // el resto de cargos su 403 no impide cargar la pantalla.
+      const datos = await cargarGestionJefes(api, { mostrarTodas });
+      setUnidades(datos.unidades);
+      setFirmantes(datos.firmantes);
+      setTodosServidores(datos.servidores);
+      setPosiblesDuplicados(datos.duplicados);
+      setCapacidades(datos.capacidades);
     } catch (err) {
       console.error(err);
       Swal.fire({
@@ -809,13 +809,15 @@ export default function GestionJefes() {
                     </div>
 
                     <div className="flex flex-col gap-2 flex-shrink-0">
-                      <button
-                        onClick={() => abrirModal(u)}
-                        className="p-3 bg-blue-50 text-blue-600 hover:bg-blue-100 rounded-xl transition-all hover:scale-110 group-hover:shadow-md"
-                        title="Editar jefes"
-                      >
-                        <Edit size={16} />
-                      </button>
+                      {capacidades.asignarJefaturas && (
+                        <button
+                          onClick={() => abrirModal(u)}
+                          className="p-3 bg-blue-50 text-blue-600 hover:bg-blue-100 rounded-xl transition-all hover:scale-110 group-hover:shadow-md"
+                          title="Editar jefes"
+                        >
+                          <Edit size={16} />
+                        </button>
+                      )}
                       <button
                         onClick={() => abrirModalAsignarServidor(u)}
                         className="p-3 bg-green-50 text-green-600 hover:bg-green-100 rounded-xl transition-all hover:scale-110 group-hover:shadow-md"
@@ -1210,6 +1212,8 @@ export default function GestionJefes() {
                   </p>
                 </div>
 
+                {capacidades.asignarJefaturas ? (
+                  <>
                 <div>
                   <label className="block text-sm font-semibold text-gray-700 mb-2">
                     Jefe inmediato
@@ -1261,6 +1265,13 @@ export default function GestionJefes() {
                     <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 h-5 w-5 text-gray-400 pointer-events-none" />
                   </div>
                 </div>
+                  </>
+                ) : (
+                  <p className="text-xs text-gray-500">
+                    La unidad se crea sin jefatura. Asignar jefes corresponde al
+                    Administrador del Sistema o al Responsable UATH.
+                  </p>
+                )}
               </div>
             </div>
 
@@ -1357,7 +1368,16 @@ export default function GestionJefes() {
               </div>
             </div>
 
-            {tabModalAsignar === "asignar" ? (
+            {tabModalAsignar === "asignar" && !capacidades.listarCuentasServidor ? (
+              <div className="p-6">
+                <p className="text-sm text-gray-600">
+                  El listado de cuentas de servidores para elegir a quién
+                  trasladar solo está disponible para el Administrador del
+                  Sistema y el Responsable UATH. Puede consultar los servidores
+                  de esta unidad en la otra pestaña.
+                </p>
+              </div>
+            ) : tabModalAsignar === "asignar" ? (
               <div className="p-6">
                 <SelectPremium
                   label="Servidor"
@@ -1461,7 +1481,7 @@ export default function GestionJefes() {
                   </button>
                   <button
                     onClick={handleAsignarServidor}
-                    disabled={submittingAsignar}
+                    disabled={submittingAsignar || !capacidades.listarCuentasServidor}
                     className="flex-1 px-4 py-3 bg-linear-to-r from-green-600 to-green-700 text-white rounded-xl font-medium hover:from-green-700 hover:to-green-800 transition-all shadow-lg disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
                   >
                     {submittingAsignar ? (

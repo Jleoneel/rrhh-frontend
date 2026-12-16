@@ -3,6 +3,7 @@ import api from "../../../shared/api/axios";
 import { useAuth } from "../../auth/AuthContext";
 import { irAlLogin, cierreVoluntarioEnCurso } from "../../../shared/api/sesion";
 import { crearSuscripcionSse } from "../suscripcionSse";
+import { crearCampana, rutasMarcarTodas } from "../estadoNotificaciones";
 
 const API_BASE =
   import.meta.env.VITE_API_URL ||
@@ -32,6 +33,16 @@ function suscribirSse(ruta, alRecibir) {
 export function useNotificaciones() {
   const { user } = useAuth();
   const [notificaciones, setNotificaciones] = useState([]);
+  // 01B.4B · B-01.1: el estado lo gobierna la campana (estadoNotificaciones.js),
+  // que reconcilia la carga inicial con los avisos y lecturas concurrentes;
+  // este hook solo lo refleja en React.
+  const [campana] = useState(() =>
+    crearCampana({
+      api,
+      alCambiar: setNotificaciones,
+      alError: (err) => console.error("[Notificaciones]", err),
+    }),
+  );
 
   const tipoUsuario = user?.tipo_usuario;
   const esFirmante = tipoUsuario === "FIRMANTE";
@@ -42,189 +53,119 @@ export function useNotificaciones() {
   useEffect(() => {
     if (!user) return;
 
-    const cargar = async () => {
-      try {
-        const promesas = [];
+    // Peticiones de la carga (funciones: la campana puede repetirlas).
+    const promesas = [];
 
-        // Recepción de Acciones de Personal → para cualquier usuario
-        // autenticado (servidor, o firmante que también existe como
-        // servidor con la misma cédula, ej. un Jefe de Área)
-        promesas.push(
-          api
-            .get("/recepcion-notificaciones")
-            .then((r) => r.data.map((n) => ({ ...n, categoria: "RECEPCION" })))
-            .catch(() => []),
-        );
+    // Recepción de Acciones de Personal → para cualquier usuario
+    // autenticado (servidor, o firmante que también existe como
+    // servidor con la misma cédula, ej. un Jefe de Área)
+    promesas.push(() =>
+      api
+        .get("/recepcion-notificaciones")
+        .then((r) => r.data.map((n) => ({ ...n, categoria: "RECEPCION" })))
+        .catch(() => []),
+    );
 
-        // Firmantes UATH/Gerente/Responsable (no Jefe de Área) → firmas + permisos + vacaciones
-        if (esFirmante && !esJefeArea) {
-          promesas.push(
-            api
-              .get("/firma-notificaciones")
-              .then((r) => r.data.map((n) => ({ ...n, categoria: "FIRMA" }))),
-          );
-          promesas.push(
-            api
-              .get("/permisos/notificaciones/firmante")
-              .then((r) => r.data.map((n) => ({ ...n, categoria: "PERMISO" }))),
-          );
-          promesas.push(
-            api.get("/permisos/notificaciones/vacaciones-firmante").then(
-              (r) => r.data.map((n) => ({ ...n, categoria: "VACACION" })),
-            ),
-          );
-        }
-        // Jefe de área → permisos + vacaciones
-        else if (esFirmante && esJefeArea) {
-          promesas.push(
-            api
-              .get("/permisos/notificaciones/firmante")
-              .then((r) => r.data.map((n) => ({ ...n, categoria: "PERMISO" }))),
-          );
-          promesas.push(
-            api.get("/permisos/notificaciones/vacaciones-firmante").then(
-              (r) => r.data.map((n) => ({ ...n, categoria: "VACACION" })),
-            ),
-          );
-        }
-        // Servidor → permisos + vacaciones
-        else if (esServidor) {
-          promesas.push(
-            api
-              .get("/permisos/notificaciones/servidor")
-              .then((r) => r.data.map((n) => ({ ...n, categoria: "PERMISO" }))),
-          );
-          promesas.push(
-            api.get("/permisos/notificaciones/vacaciones-servidor").then(
-              (r) => r.data.map((n) => ({ ...n, categoria: "VACACION" })),
-            ),
-          );
-          promesas.push(
-            api.get("/permisos/notificaciones/cronograma-servidor").then(
-              (r) => r.data.map((n) => ({ ...n, categoria: "CRONOGRAMA" })),
-            ),
-          );
-        }
+    // Firmantes UATH/Gerente/Responsable (no Jefe de Área) → firmas + permisos + vacaciones
+    if (esFirmante && !esJefeArea) {
+      promesas.push(() =>
+        api
+          .get("/firma-notificaciones")
+          .then((r) => r.data.map((n) => ({ ...n, categoria: "FIRMA" }))),
+      );
+      promesas.push(() =>
+        api
+          .get("/permisos/notificaciones/firmante")
+          .then((r) => r.data.map((n) => ({ ...n, categoria: "PERMISO" }))),
+      );
+      promesas.push(() =>
+        api.get("/permisos/notificaciones/vacaciones-firmante").then(
+          (r) => r.data.map((n) => ({ ...n, categoria: "VACACION" })),
+        ),
+      );
+    }
+    // Jefe de área → permisos + vacaciones
+    else if (esFirmante && esJefeArea) {
+      promesas.push(() =>
+        api
+          .get("/permisos/notificaciones/firmante")
+          .then((r) => r.data.map((n) => ({ ...n, categoria: "PERMISO" }))),
+      );
+      promesas.push(() =>
+        api.get("/permisos/notificaciones/vacaciones-firmante").then(
+          (r) => r.data.map((n) => ({ ...n, categoria: "VACACION" })),
+        ),
+      );
+    }
+    // Servidor → permisos + vacaciones
+    else if (esServidor) {
+      promesas.push(() =>
+        api
+          .get("/permisos/notificaciones/servidor")
+          .then((r) => r.data.map((n) => ({ ...n, categoria: "PERMISO" }))),
+      );
+      promesas.push(() =>
+        api.get("/permisos/notificaciones/vacaciones-servidor").then(
+          (r) => r.data.map((n) => ({ ...n, categoria: "VACACION" })),
+        ),
+      );
+      promesas.push(() =>
+        api.get("/permisos/notificaciones/cronograma-servidor").then(
+          (r) => r.data.map((n) => ({ ...n, categoria: "CRONOGRAMA" })),
+        ),
+      );
+    }
 
-        const resultados = await Promise.all(promesas);
-        const todas = resultados
-          .flat()
-          .sort((a, b) => new Date(b.creada_en) - new Date(a.creada_en));
-        setNotificaciones(todas);
-      } catch (err) {
-        console.error("[Notificaciones] Error cargando:", err);
-      }
-    };
-
-    cargar();
-  }, [user, esFirmante, esJefeArea, esServidor]);
+    // Una carga sustituida (cambio de usuario o desmontaje) se descarta.
+    campana.cargar(promesas);
+    return () => campana.cancelarCarga();
+  }, [user, esFirmante, esJefeArea, esServidor, campana]);
 
   // SSE (01B.3): cada conexión queda ligada a la sesión. El servidor la cierra
   // con un evento: sesión revocada/expirada → fin de sesión; servicio no
   // disponible → reconexión con espera creciente.
-  const agregar = (categoria, clave) => (data) =>
-    setNotificaciones((prev) => {
-      const existe = prev.some((n) => n[clave] === data[clave] && n.categoria === categoria);
-      return existe ? prev : [{ ...data, categoria }, ...prev];
-    });
+  // 01B.4B (B-01): la clave de cada categoría está en estadoNotificaciones.js
+  // (FIRMA: el id persistido de la notificación). B-01.1: los avisos entran
+  // en la campana, que los conserva aunque haya una carga en curso. `campana`
+  // es estable (useState), así que no provoca resuscripciones.
 
   // SSE firmas (solo UATH/Gerente/Responsable)
   useEffect(() => {
     if (!esFirmante || esJefeArea) return;
-    return suscribirSse("/firma-notificaciones/stream", agregar("FIRMA", "accion_id"));
-  }, [esFirmante, esJefeArea]);
+    return suscribirSse("/firma-notificaciones/stream", (d) => campana.recibirAviso("FIRMA", d));
+  }, [esFirmante, esJefeArea, campana]);
 
   // SSE permisos firmante (jefes y UATH)
   useEffect(() => {
     if (!esFirmante) return;
-    return suscribirSse("/permisos/notificaciones/stream-firmante", agregar("PERMISO", "solicitud_id"));
-  }, [esFirmante]);
+    return suscribirSse("/permisos/notificaciones/stream-firmante", (d) => campana.recibirAviso("PERMISO", d));
+  }, [esFirmante, campana]);
 
   // SSE permisos servidor
   useEffect(() => {
     if (!esServidor) return;
-    return suscribirSse("/permisos/notificaciones/stream-servidor", agregar("PERMISO", "solicitud_id"));
-  }, [esServidor]);
+    return suscribirSse("/permisos/notificaciones/stream-servidor", (d) => campana.recibirAviso("PERMISO", d));
+  }, [esServidor, campana]);
 
   // SSE recepción de Acciones de Personal (cualquier usuario autenticado)
   useEffect(() => {
     if (!user) return;
-    return suscribirSse("/recepcion-notificaciones/stream", agregar("RECEPCION", "accion_id"));
-  }, [user]);
+    return suscribirSse("/recepcion-notificaciones/stream", (d) => campana.recibirAviso("RECEPCION", d));
+  }, [user, campana]);
 
   const marcarLeida = async (notif) => {
-    if (!notif.id) {
-      // Si no tiene id, solo removerla del estado local
-      setNotificaciones((prev) => prev.filter((n) => n !== notif));
-      return;
-    }
-    try {
-      if (notif.categoria === "FIRMA") {
-        await api.patch(`/firma-notificaciones/${notif.id}/leer`);
-      } else if (notif.categoria === "RECEPCION") {
-        await api.patch(`/recepcion-notificaciones/${notif.id}/leer`);
-      } else {
-        await api.patch(`/permisos/notificaciones/${notif.id}/leer`);
-      }
-      setNotificaciones((prev) =>
-        prev.filter(
-          (n) => !(n.id === notif.id && n.categoria === notif.categoria),
-        ),
-      );
-    } catch (err) {
-      console.error("[Notificaciones] Error marcando leída:", err);
+    // Lectura registrada en el backend (individual en FIRMA, P4-06); 404 →
+    // se retira; red o 500 → se conserva para reintentar.
+    const resultado = await campana.marcarLeida(notif);
+    if (resultado === "error") {
+      console.error("[Notificaciones] Error marcando leída:", notif.categoria, notif.id);
     }
   };
 
-  const marcarTodasLeidas = async () => {
-    try {
-      const promesas = [];
-      const tieneFirmas = notificaciones.some((n) => n.categoria === "FIRMA");
-      const tienePermisosFirmante = notificaciones.some(
-        (n) => n.categoria === "PERMISO" && esFirmante,
-      );
-      const tieneVacacionesFirmante = notificaciones.some(
-        (n) => n.categoria === "VACACION" && esFirmante,
-      );
-      const tieneVacacionesServidor = notificaciones.some(
-        (n) => n.categoria === "VACACION" && esServidor,
-      );
-      const tienePermisosServidor = notificaciones.some(
-        (n) => n.categoria === "PERMISO" && esServidor,
-      );
-      const tieneCronogramaServidor = notificaciones.some(
-        (n) => n.categoria === "CRONOGRAMA" && esServidor,
-      );
-      const tieneRecepcion = notificaciones.some(
-        (n) => n.categoria === "RECEPCION",
-      );
-
-      if (tieneFirmas)
-        promesas.push(api.patch("/firma-notificaciones/leer-todas"));
-      if (tieneRecepcion)
-        promesas.push(api.patch("/recepcion-notificaciones/leer-todas"));
-      if (tienePermisosFirmante)
-        promesas.push(
-          api.patch("/permisos/notificaciones/leer-todas-firmante"),
-        );
-      if (tieneVacacionesFirmante)
-        promesas.push(
-          api.patch("/permisos/notificaciones/leer-todas-firmante"),
-        );
-      // leer-todas-servidor marca TODO lo pendiente de ese servidor (sin
-      // filtrar por tipo), así que basta con dispararla una sola vez si
-      // hay cualquiera de estas tres categorías.
-      if (tienePermisosServidor || tieneVacacionesServidor || tieneCronogramaServidor)
-        promesas.push(
-          api.patch("/permisos/notificaciones/leer-todas-servidor"),
-        );
-
-      await Promise.all(promesas);
-      setNotificaciones([]);
-    } catch (err) {
-      console.error("[Notificaciones] Error marcando todas leídas:", err);
-    }
-  };
+  const marcarTodasLeidas = () =>
+    campana.marcarTodasLeidas(
+      rutasMarcarTodas(campana.lista(), { esFirmante, esServidor }),
+    );
 
   return { notificaciones, marcarLeida, marcarTodasLeidas };
 }
