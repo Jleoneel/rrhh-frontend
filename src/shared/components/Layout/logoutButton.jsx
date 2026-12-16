@@ -2,11 +2,12 @@ import { LogOut } from "lucide-react";
 import { useAuth } from "../../../features/auth/AuthContext";
 import Swal from "sweetalert2";
 import withReactContent from "sweetalert2-react-content";
+import { CIERRE, avisoCierreNoConfirmado, avisoCierreSoloLocal } from "../../../features/auth/cierreSesion";
 
 const MySwal = withReactContent(Swal);
 
 export default function LogoutButton({ expanded = true }) {
-  const { logout, user } = useAuth();
+  const { logout, cerrarSoloEnEsteEquipo, user } = useAuth();
 
   const handleLogout = async () => {
     const result = await MySwal.fire({
@@ -61,11 +62,48 @@ export default function LogoutButton({ expanded = true }) {
         }
       });
       
-      // Pequeño delay para mejor UX
-      setTimeout(() => {
-        logout();
+      // 01B.3 (T3): el servidor cierra solo esta sesión. Sin confirmación,
+      // la sesión local se conserva y el usuario decide qué hacer.
+      for (;;) {
+        const { resultado, vence } = await logout();
         MySwal.close();
-      }, 800);
+        if (resultado !== CIERRE.NO_CONFIRMADO) return;
+        const aviso = avisoCierreNoConfirmado(vence);
+        const decision = await MySwal.fire({
+          icon: "warning",
+          title: aviso.titulo,
+          text: aviso.texto,
+          showCancelButton: true,
+          showDenyButton: true,
+          confirmButtonText: "Reintentar",
+          denyButtonText: "Borrar solo en este equipo",
+          cancelButtonText: "Seguir en el sistema",
+          confirmButtonColor: "#3b82f6",
+          denyButtonColor: "#ef4444",
+          cancelButtonColor: "#6b7280",
+          allowOutsideClick: false,
+        });
+        if (decision.isConfirmed) {
+          MySwal.fire({
+            title: "Cerrando sesión...",
+            text: "Por favor espera",
+            allowOutsideClick: false,
+            didOpen: () => MySwal.showLoading(),
+          });
+          continue;
+        }
+        if (decision.isDenied) {
+          const local = avisoCierreSoloLocal(vence);
+          cerrarSoloEnEsteEquipo();
+          await MySwal.fire({
+            icon: "info",
+            title: local.titulo,
+            text: local.texto,
+            confirmButtonColor: "#3b82f6",
+          });
+        }
+        return;
+      }
     }
   };
 

@@ -16,6 +16,7 @@ import {
   X,
 } from "lucide-react";
 import Swal from "sweetalert2";
+import { consumirMotivo } from "../../../shared/api/sesion";
 
 const Login = () => {
   const { login } = useAuth();
@@ -26,6 +27,14 @@ const Login = () => {
   const navigate = useNavigate();
   const [remember, setRemember] = useState(false);
   const [aboutOpen, setAboutOpen] = useState(false);
+
+  // 01B.3: motivo del último fin de sesión (revocada, expirada, contraseña cambiada).
+  useEffect(() => {
+    const mensaje = consumirMotivo();
+    if (mensaje) {
+      Swal.fire({ icon: "info", text: mensaje, confirmButtonColor: "#3b82f6" });
+    }
+  }, []);
 
   // Redirigir si ya está autenticado
   useEffect(() => {

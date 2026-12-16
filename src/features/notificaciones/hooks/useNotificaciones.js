@@ -1,12 +1,33 @@
 import { useEffect, useState } from "react";
 import api from "../../../shared/api/axios";
 import { useAuth } from "../../auth/AuthContext";
+import { irAlLogin, cierreVoluntarioEnCurso } from "../../../shared/api/sesion";
+import { crearSuscripcionSse } from "../suscripcionSse";
 
 const API_BASE =
   import.meta.env.VITE_API_URL ||
   (typeof window !== "undefined"
     ? `${window.location.protocol}//${window.location.hostname}:3001`
     : "http://localhost:3001");
+
+/**
+ * Abre un EventSource ligado a la sesión actual y gestiona su ciclo de vida
+ * (lógica en suscripcionSse.js). Devuelve la función de limpieza (useEffect).
+ */
+function suscribirSse(ruta, alRecibir) {
+  return crearSuscripcionSse({
+    url: () => {
+      const token = localStorage.getItem("token");
+      return token ? `${API_BASE}/api${ruta}?token=${encodeURIComponent(token)}` : null;
+    },
+    EventSourceImpl: window.EventSource,
+    alRecibir,
+    comprobarSesion: () => api.get("/recepcion-notificaciones"),
+    alFinDeSesion: irAlLogin,
+    cierreVoluntario: cierreVoluntarioEnCurso,
+    alError: (err) => console.error(`[SSE ${ruta}]`, err),
+  });
+}
 
 export function useNotificaciones() {
   const { user } = useAuth();
@@ -98,119 +119,37 @@ export function useNotificaciones() {
     cargar();
   }, [user, esFirmante, esJefeArea, esServidor]);
 
+  // SSE (01B.3): cada conexión queda ligada a la sesión. El servidor la cierra
+  // con un evento: sesión revocada/expirada → fin de sesión; servicio no
+  // disponible → reconexión con espera creciente.
+  const agregar = (categoria, clave) => (data) =>
+    setNotificaciones((prev) => {
+      const existe = prev.some((n) => n[clave] === data[clave] && n.categoria === categoria);
+      return existe ? prev : [{ ...data, categoria }, ...prev];
+    });
+
   // SSE firmas (solo UATH/Gerente/Responsable)
   useEffect(() => {
     if (!esFirmante || esJefeArea) return;
-    const token = localStorage.getItem("token");
-    if (!token) return;
-
-    const es = new EventSource(
-      `${API_BASE}/api/firma-notificaciones/stream?token=${token}`,
-    );
-
-    es.onmessage = (e) => {
-      try {
-        const data = JSON.parse(e.data);
-        setNotificaciones((prev) => {
-          const existe = prev.some(
-            (n) => n.accion_id === data.accion_id && n.categoria === "FIRMA",
-          );
-          return existe ? prev : [{ ...data, categoria: "FIRMA" }, ...prev];
-        });
-      } catch (err) {
-        console.error("[SSE Firmas]", err);
-      }
-    };
-
-    es.onerror = () => es.close();
-    return () => es.close();
+    return suscribirSse("/firma-notificaciones/stream", agregar("FIRMA", "accion_id"));
   }, [esFirmante, esJefeArea]);
 
   // SSE permisos firmante (jefes y UATH)
   useEffect(() => {
     if (!esFirmante) return;
-    const token = localStorage.getItem("token");
-    if (!token) return;
-
-    const es = new EventSource(
-      `${API_BASE}/api/permisos/notificaciones/stream-firmante?token=${token}`,
-    );
-
-    es.onmessage = (e) => {
-      try {
-        const data = JSON.parse(e.data);
-        setNotificaciones((prev) => {
-          const existe = prev.some(
-            (n) =>
-              n.solicitud_id === data.solicitud_id && n.categoria === "PERMISO",
-          );
-          return existe ? prev : [{ ...data, categoria: "PERMISO" }, ...prev];
-        });
-      } catch (err) {
-        console.error("[SSE Permisos Firmante]", err);
-      }
-    };
-
-    es.onerror = () => es.close();
-    return () => es.close();
+    return suscribirSse("/permisos/notificaciones/stream-firmante", agregar("PERMISO", "solicitud_id"));
   }, [esFirmante]);
 
   // SSE permisos servidor
   useEffect(() => {
     if (!esServidor) return;
-    const token = localStorage.getItem("token");
-    if (!token) return;
-
-    const es = new EventSource(
-      `${API_BASE}/api/permisos/notificaciones/stream-servidor?token=${token}`,
-    );
-
-    es.onmessage = (e) => {
-      try {
-        const data = JSON.parse(e.data);
-        setNotificaciones((prev) => {
-          const existe = prev.some(
-            (n) =>
-              n.solicitud_id === data.solicitud_id && n.categoria === "PERMISO",
-          );
-          return existe ? prev : [{ ...data, categoria: "PERMISO" }, ...prev];
-        });
-      } catch (err) {
-        console.error("[SSE Permisos Servidor]", err);
-      }
-    };
-
-    es.onerror = () => es.close();
-    return () => es.close();
+    return suscribirSse("/permisos/notificaciones/stream-servidor", agregar("PERMISO", "solicitud_id"));
   }, [esServidor]);
 
   // SSE recepción de Acciones de Personal (cualquier usuario autenticado)
   useEffect(() => {
     if (!user) return;
-    const token = localStorage.getItem("token");
-    if (!token) return;
-
-    const es = new EventSource(
-      `${API_BASE}/api/recepcion-notificaciones/stream?token=${token}`,
-    );
-
-    es.onmessage = (e) => {
-      try {
-        const data = JSON.parse(e.data);
-        setNotificaciones((prev) => {
-          const existe = prev.some(
-            (n) =>
-              n.accion_id === data.accion_id && n.categoria === "RECEPCION",
-          );
-          return existe ? prev : [{ ...data, categoria: "RECEPCION" }, ...prev];
-        });
-      } catch (err) {
-        console.error("[SSE Recepción]", err);
-      }
-    };
-
-    es.onerror = () => es.close();
-    return () => es.close();
+    return suscribirSse("/recepcion-notificaciones/stream", agregar("RECEPCION", "accion_id"));
   }, [user]);
 
   const marcarLeida = async (notif) => {

@@ -3,6 +3,7 @@ import { KeyRound, Eye, EyeOff } from "lucide-react";
 import Swal from "sweetalert2";
 import api from "../../api/axios";
 import { useAuth } from "../../../features/auth/AuthContext";
+import { esFinDeSesion } from "../../api/sesion";
 
 // Toda cuenta nace con password = cédula (ver INSERTs en
 // usuarios-servidor.routes.js, jefes.routes.js, firmantes.controller.js) y
@@ -13,7 +14,7 @@ import { useAuth } from "../../../features/auth/AuthContext";
 // del "Cambiar contraseña" del Header, no se puede cerrar sin completarlo
 // (sin botón X, sin click afuera, sin Cancelar).
 export default function CambioPasswordObligatorio() {
-  const { user, updateUser } = useAuth();
+  const { user, updateUser, cerrarSesionLocal } = useAuth();
   const [form, setForm] = useState({
     passwordActual: "",
     passwordNueva: "",
@@ -69,14 +70,18 @@ export default function CambioPasswordObligatorio() {
       await Swal.fire({
         icon: "success",
         title: "¡Contraseña actualizada!",
-        text: "Tu contraseña ha sido cambiada exitosamente",
+        text: "Por seguridad, inicia sesión con tu nueva contraseña",
         confirmButtonColor: "#10b981",
         timer: 2000,
         timerProgressBar: true,
       });
 
       setForm({ passwordActual: "", passwordNueva: "", confirmar: "" });
+      // 01B.3 (T8): el servidor revocó todas las sesiones de la cuenta.
+      cerrarSesionLocal("PASSWORD_CAMBIADA");
     } catch (error) {
+      // Sesión terminada: el interceptor ya redirige al login.
+      if (esFinDeSesion(error.response?.data?.codigo)) return;
       const errorMessage = error.response?.data?.message || "";
       Swal.fire({
         icon: "error",

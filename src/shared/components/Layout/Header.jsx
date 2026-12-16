@@ -1,4 +1,5 @@
 import { useAuth } from "../../../features/auth/AuthContext";
+import { esFinDeSesion } from "../../api/sesion";
 import {
   PlusCircle,
   Calendar,
@@ -18,7 +19,7 @@ import TipoServidorModal from "../../../features/acciones/components/Modales/Tip
 import ServidorManualModal from "../servidores/ServidorManualModal";
 
 export default function Header({ title, showNewAction = true, onNuevaAccion }) {
-  const { user } = useAuth();
+  const { user, cerrarSesionLocal } = useAuth();
   const isUATH =
     [
       "ASISTENTE DE LA UATH",
@@ -95,7 +96,7 @@ export default function Header({ title, showNewAction = true, onNuevaAccion }) {
       await Swal.fire({
         icon: "success",
         title: "¡Contraseña actualizada!",
-        text: "Tu contraseña ha sido cambiada exitosamente",
+        text: "Por seguridad, inicia sesión con tu nueva contraseña",
         confirmButtonColor: "#10b981",
         timer: 2000,
         timerProgressBar: true,
@@ -103,7 +104,11 @@ export default function Header({ title, showNewAction = true, onNuevaAccion }) {
 
       setModalOpen(false);
       setForm({ passwordActual: "", passwordNueva: "", confirmar: "" });
+      // 01B.3 (T8): el servidor revocó todas las sesiones de la cuenta.
+      cerrarSesionLocal("PASSWORD_CAMBIADA");
     } catch (error) {
+      // Sesión terminada: el interceptor ya redirige al login.
+      if (esFinDeSesion(error.response?.data?.codigo)) return;
       // Verificar si el error es por contraseña actual incorrecta
       const errorMessage = error.response?.data?.message || "";
 
