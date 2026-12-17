@@ -1,7 +1,7 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { AuthContext } from "./AuthContext";
 import api from "../../shared/api/axios";
-import { terminarSesionLocal, marcarCierreVoluntario } from "../../shared/api/sesion";
+import { terminarSesionLocal, marcarCierreVoluntario, EVENTO_CAMBIO_REQUERIDO } from "../../shared/api/sesion";
 import { CIERRE, borrarDatosLocales, cerrarSesion } from "./cierreSesion";
 
 export const AuthProvider = ({ children }) => {
@@ -24,6 +24,14 @@ export const AuthProvider = ({ children }) => {
       return next;
     });
   };
+
+  // 01B.4C (D-08): el backend rechazó una petición porque la cuenta debe
+  // cambiar su contraseña (axios.js lo marca en localStorage y avisa).
+  useEffect(() => {
+    const alRequerirCambio = () => setUser((prev) => (prev ? { ...prev, debe_cambiar_password: true } : prev));
+    window.addEventListener(EVENTO_CAMBIO_REQUERIDO, alRequerirCambio);
+    return () => window.removeEventListener(EVENTO_CAMBIO_REQUERIDO, alRequerirCambio);
+  }, []);
 
   // 01B.3 (T3): cierra en el servidor SOLO la sesión actual. Primero el
   // servidor; los datos locales se borran únicamente si el cierre se confirmó

@@ -81,7 +81,8 @@ const Login = () => {
       });
     } catch (err) {
       Swal.fire({
-        title: "Error",
+        // 01B.4C: credencial temporal no vigente → se pide una nueva a la UATH.
+        title: err.response?.data?.codigo === "CREDENCIAL_TEMPORAL_CADUCADA" ? "Credencial temporal no vigente" : "Error",
         text: err.response?.data?.message,
         icon: "error",
         width: 500,

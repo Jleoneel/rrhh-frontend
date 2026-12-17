@@ -39,6 +39,14 @@ import ServidorManualModal from "../../../shared/components/servidores/ServidorM
 import { horasADias } from "../../../shared/utils/horasADias";
 import StatCard from "../../../shared/components/ui/StatCard";
 import PageNumbers from "../../../shared/components/ui/PageNumbers";
+import {
+  avisoCuentaVinculada,
+  mostrarCredencialTemporal,
+  textoEstadoCredencial,
+  tituloCredencialServidor,
+  ofrecerRecuperacionVinculada,
+  restablecerConConfirmacion,
+} from "../../../shared/auth/credencialTemporal";
 
 const TABS = [
   { id: "usuarios", label: "Usuarios Servidor", icon: Users },
@@ -109,7 +117,6 @@ export default function GestionPermisos() {
     descripcion: "",
     fecha_ingreso: "",
   });
-  const [formPassword, setFormPassword] = useState("");
 
   // Editar saldo (corrección de un saldo ya asignado)
   const [modalEditarSaldo, setModalEditarSaldo] = useState(false);
@@ -211,37 +218,30 @@ export default function GestionPermisos() {
     [totalServidores, servidores, saldos],
   );
 
+  // 01B.4C (D-08, P4-08): el sistema genera la credencial temporal (72 h);
+  // se muestra una sola vez y no se conserva en la pantalla.
   const handleCrearUsuario = async () => {
-    if (!formPassword || formPassword.length < 6) {
-      Swal.fire({
-        toast: true,
-        icon: "warning",
-        title: "Contraseña inválida",
-        text: "La contraseña debe tener al menos 6 caracteres",
-        timer: 2000,
-        showConfirmButton: false,
-        position: "top-end",
-      });
-      return;
-    }
     try {
-      await crearUsuarioServidor({
+      const data = await crearUsuarioServidor({
         servidor_id: servidorSeleccionado.servidor_id,
-        password: formPassword,
-      });
-      Swal.fire({
-        toast: true,
-        icon: "success",
-        title: "¡Usuario creado!",
-        text: "Usuario creado correctamente",
-        timer: 2000,
-        showConfirmButton: false,
-        position: "top-end",
       });
       setModalUsuario(false);
-      setFormPassword("");
+      await mostrarCredencialTemporal(Swal, data, {
+        titulo: "Usuario creado",
+        titular: servidorSeleccionado.nombres,
+      });
       cargarDatos();
     } catch (err) {
+      // 01B.4C, B-01 (I1): persona con cuenta de firmante → sin cuenta nueva;
+      // se informa del procedimiento y, si procede, se ofrece la recuperación.
+      const aviso = avisoCuentaVinculada(err);
+      if (aviso) {
+        setModalUsuario(false);
+        // B-01.1: la recuperación pasa por la misma confirmación que el
+        // restablecimiento ordinario (cuenta afectada y efectos) antes de emitir.
+        await ofrecerRecuperacionVinculada(Swal, aviso, servidorSeleccionado, { emitir: emitirCredencial });
+        return;
+      }
       Swal.fire({
         icon: "error",
         title: "Error",
@@ -254,7 +254,7 @@ export default function GestionPermisos() {
   const handleCrearCuentasMasivo = async () => {
     const confirm = await Swal.fire({
       title: "¿Crear cuentas masivamente?",
-      text: "Se crearán cuentas para todos los servidores que no tienen acceso. La contraseña inicial será su número de cédula.",
+      text: "Se crearán cuentas para todos los servidores que no tienen acceso. Quedarán pendientes de entrega: al entregar el acceso a cada servidor, genere su credencial temporal (vigente 72 horas).",
       icon: "question",
       showCancelButton: true,
       confirmButtonText: "Sí, crear cuentas",
@@ -303,50 +303,35 @@ export default function GestionPermisos() {
     }
   };
 
+  // 01B.4C (D-08, P4-09): ya no se restablece a la cédula (C-H1). Se genera
+  // una credencial temporal aleatoria; también sirve para entregar el acceso
+  // de las cuentas pendientes de la creación masiva.
   const handleResetPassword = async (servidor) => {
-    const confirm = await Swal.fire({
-      title: "¿Resetear contraseña?",
-      html: `
-        <div class="text-left">
-          <p class="text-gray-600 mb-2">Servidor:</p>
-          <p class="font-semibold text-gray-900">${servidor.nombres}</p>
-          <p class="text-sm text-gray-500 mt-2">${servidor.cedula}</p>
-          <div class="mt-4 p-3 bg-blue-50 rounded-lg border border-blue-200">
-            <p class="text-xs text-blue-600 mb-1">La nueva contraseña será:</p>
-            <p class="font-mono font-bold text-blue-900">${servidor.cedula}</p>
-          </div>
-        </div>
-      `,
-      icon: "warning",
-      showCancelButton: true,
-      confirmButtonText: "Sí, resetear",
-      cancelButtonText: "Cancelar",
-      confirmButtonColor: "#3b82f6",
-      cancelButtonColor: "#6b7280",
-    });
-    if (!confirm.isConfirmed) return;
+    await restablecerConConfirmacion(Swal, servidor, { emitir: emitirCredencial });
+  };
 
+  // Emisión: solo se invoca desde restablecerConConfirmacion, tras la
+  // confirmación expresa del operador (restablecimiento o recuperación, B-01.1).
+  const emitirCredencial = async (servidor) => {
     setSubmittingReset(true);
     try {
-      const data = await resetPasswordServidor(servidor.servidor_id, servidor.cedula);
-      Swal.fire({
-        toast: true,
-        icon: "success",
-        title: "¡Contraseña reseteada!",
-        text: data?.tambien_firmante
-          ? `Contraseña reseteada a ${servidor.cedula} (también se reseteó su cuenta de firmante)`
-          : `Contraseña reseteada a ${servidor.cedula}`,
-        timer: data?.tambien_firmante ? 3500 : 2000,
-        showConfirmButton: false,
-        position: "top-end",
+      const data = await resetPasswordServidor(servidor.servidor_id);
+      await mostrarCredencialTemporal(Swal, data, {
+        titulo: tituloCredencialServidor(data),
+        titular: servidor.nombres,
       });
       cargarDatos();
     } catch (err) {
+      const aviso = avisoCuentaVinculada(err);
+      if (aviso) {
+        Swal.fire({ icon: aviso.icon, title: aviso.title, text: aviso.text, confirmButtonColor: "#3b82f6" });
+        return;
+      }
       Swal.fire({
         icon: "error",
         title: "Error",
         text:
-          err.response?.data?.message || "No se pudo resetear la contraseña",
+          err.response?.data?.message || "No se pudo generar la credencial temporal",
         confirmButtonColor: "#ef4444",
       });
     } finally {
@@ -1022,7 +1007,7 @@ export default function GestionPermisos() {
                                       onClick={() => handleResetPassword(s)}
                                       disabled={submittingReset}
                                       className="p-2 bg-red-50 text-red-600 hover:bg-red-100 rounded-lg transition-all hover:scale-110 disabled:opacity-50 disabled:cursor-not-allowed"
-                                      title="Resetear contraseña"
+                                      title="Generar credencial temporal"
                                     >
                                       <RefreshCw size={16} />
                                     </button>
@@ -1041,6 +1026,11 @@ export default function GestionPermisos() {
                                     >
                                       <Pencil size={16} />
                                     </button>
+                                  )}
+                                  {s.estado_credencial && (
+                                    <span className="text-xs text-gray-500">
+                                      {textoEstadoCredencial(s.estado_credencial)}
+                                    </span>
                                   )}
                                   <button
                                     onClick={() => handleToggleActivoServidor(s)}
@@ -1350,22 +1340,13 @@ export default function GestionPermisos() {
             </div>
             <div className="p-6">
               <div className="space-y-4">
-                <div>
-                  <label className="block text-sm font-semibold text-gray-700 mb-2">
-                    Contraseña inicial
-                  </label>
-                  <input
-                    type="password"
-                    value={formPassword}
-                    onChange={(e) => setFormPassword(e.target.value)}
-                    placeholder="Mínimo 6 caracteres"
-                    className="w-full border-2 border-gray-200 rounded-xl px-4 py-3 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                  />
-                  <p className="text-xs text-gray-400 mt-2 flex items-center gap-1">
-                    <AlertCircle size={12} /> Recomendado: usar la cédula como
-                    contraseña inicial
-                  </p>
-                </div>
+                <p className="text-sm text-gray-600 flex items-start gap-2">
+                  <AlertCircle size={16} className="mt-0.5 shrink-0" />
+                  El sistema generará una credencial temporal vigente 72 horas.
+                  Se mostrará una sola vez: entréguela por el canal
+                  institucional confidencial. El servidor deberá cambiarla en
+                  su primer acceso.
+                </p>
               </div>
               <div className="flex gap-3 mt-6">
                 <button

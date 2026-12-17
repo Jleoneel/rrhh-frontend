@@ -5,14 +5,16 @@ export const getUsuariosServidor = (params = {}) => {
   const query = new URLSearchParams(params).toString();
   return api.get(`/permisos/usuarios-servidor?${query}`).then((r) => r.data);
 };
-export const crearUsuarioServidor = (data) =>
-  api.post("/permisos/usuarios-servidor", data).then((r) => r.data);
+// 01B.4C: solo el servidor; la respuesta trae la credencial temporal.
+export const crearUsuarioServidor = ({ servidor_id }) =>
+  api.post("/permisos/usuarios-servidor", { servidor_id }).then((r) => r.data);
 export const toggleUsuarioServidor = (id, activo) =>
   api.put(`/permisos/usuarios-servidor/${id}`, { activo }).then((r) => r.data);
 
-// Reset contraseña
-export const resetPasswordServidor = (servidorId, password) =>
-  api.patch(`/servidores/${servidorId}/reset-password`, { password }).then((r) => r.data);
+// 01B.4C (D-08): «Generar credencial temporal». El backend genera la
+// credencial (el operador ya no la elige) y la devuelve una sola vez.
+export const resetPasswordServidor = (servidorId) =>
+  api.patch(`/servidores/${servidorId}/reset-password`).then((r) => r.data);
 
 // Dar de baja / reactivar un servidor (despedido o se retiró del hospital).
 // No puede iniciar sesión ni se le pueden crear nuevas Acciones de Personal.
@@ -40,8 +42,9 @@ export const getJefes = () => api.get("/permisos/jefes").then((r) => r.data);
 export const asignarJefe = (data) =>
   api.post("/permisos/jefes", data).then((r) => r.data);
 
-export const crearJefeFirmante = (data) =>
-  api.post("/permisos/jefes-firmante", data).then((r) => r.data);
+// 01B.4C: sin contraseña; la respuesta trae la credencial temporal.
+export const crearJefeFirmante = ({ cedula, nombre, unidad_organica_id }) =>
+  api.post("/permisos/jefes-firmante", { cedula, nombre, unidad_organica_id }).then((r) => r.data);
 
 // Unidades orgánicas manuales (no provienen del distributivo)
 export const crearUnidadOrganica = (data) =>

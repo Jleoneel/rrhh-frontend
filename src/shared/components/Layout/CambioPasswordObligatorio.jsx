@@ -3,18 +3,19 @@ import { KeyRound, Eye, EyeOff } from "lucide-react";
 import Swal from "sweetalert2";
 import api from "../../api/axios";
 import { useAuth } from "../../../features/auth/AuthContext";
-import { esFinDeSesion } from "../../api/sesion";
+import { esFinDeSesion, finalizarCambioObligatorio } from "../../api/sesion";
+import { AYUDA_POLITICA, reglasIncumplidas, textoReglas } from "../../auth/politicaPassword";
 
-// Toda cuenta nace con password = cédula (ver INSERTs en
-// usuarios-servidor.routes.js, jefes.routes.js, firmantes.controller.js) y
-// un reset administrativo vuelve a dejarla así. El backend marca
-// debe_cambiar_password = true en esos casos y lo manda en el login
-// (ver auth.controller.js). Este modal, montado una sola vez en
-// MainLayout, se muestra mientras ese flag siga en true y, a diferencia
-// del "Cambiar contraseña" del Header, no se puede cerrar sin completarlo
-// (sin botón X, sin click afuera, sin Cancelar).
+// 01B.4C (D-08): las cuentas nuevas y los restablecimientos reciben una
+// credencial temporal aleatoria (72 h) que el titular debe cambiar en su
+// primer acceso. El backend marca debe_cambiar_password = true, lo informa en
+// el login y RESTRINGE la sesión: solo puede cambiar la contraseña o cerrarse
+// (403 CAMBIO_PASSWORD_REQUERIDO en el resto). Este modal, montado una sola
+// vez en MainLayout, se muestra mientras ese flag siga en true y, a
+// diferencia del "Cambiar contraseña" del Header, no se puede cerrar sin
+// completarlo (sin botón X, sin click afuera, sin Cancelar).
 export default function CambioPasswordObligatorio() {
-  const { user, updateUser, cerrarSesionLocal } = useAuth();
+  const { user, cerrarSesionLocal } = useAuth();
   const [form, setForm] = useState({
     passwordActual: "",
     passwordNueva: "",
@@ -48,11 +49,16 @@ export default function CambioPasswordObligatorio() {
       return;
     }
 
-    if (form.passwordNueva.length < 6) {
+    // 01B.4C (P4-10, Q-C3): comprobación previa; decide el backend.
+    const reglas = reglasIncumplidas(form.passwordNueva, {
+      actual: form.passwordActual,
+      cedula: user?.cedula,
+    });
+    if (reglas.length) {
       Swal.fire({
         icon: "warning",
-        title: "Contraseña muy corta",
-        text: "La nueva contraseña debe tener al menos 6 caracteres",
+        title: "La contraseña no cumple la política",
+        text: textoReglas(reglas),
         confirmButtonColor: "#3b82f6",
       });
       return;
@@ -65,20 +71,21 @@ export default function CambioPasswordObligatorio() {
         passwordNueva: form.passwordNueva,
       });
 
-      updateUser({ debe_cambiar_password: false });
-
-      await Swal.fire({
-        icon: "success",
-        title: "¡Contraseña actualizada!",
-        text: "Por seguridad, inicia sesión con tu nueva contraseña",
-        confirmButtonColor: "#10b981",
-        timer: 2000,
-        timerProgressBar: true,
-      });
-
       setForm({ passwordActual: "", passwordNueva: "", confirmar: "" });
-      // 01B.3 (T8): el servidor revocó todas las sesiones de la cuenta.
-      cerrarSesionLocal("PASSWORD_CAMBIADA");
+      // 01B.3 (T8): el servidor revocó todas las sesiones de la cuenta. La
+      // sesión local sigue restringida hasta cerrarse (observación 1 de Codex).
+      await finalizarCambioObligatorio({
+        notificarExito: () =>
+          Swal.fire({
+            icon: "success",
+            title: "¡Contraseña actualizada!",
+            text: "Por seguridad, inicia sesión con tu nueva contraseña",
+            confirmButtonColor: "#10b981",
+            timer: 2000,
+            timerProgressBar: true,
+          }),
+        cerrarSesionLocal,
+      });
     } catch (error) {
       // Sesión terminada: el interceptor ya redirige al login.
       if (esFinDeSesion(error.response?.data?.codigo)) return;
@@ -112,13 +119,13 @@ export default function CambioPasswordObligatorio() {
         </div>
         <p className="text-sm text-gray-500 mb-6">
           Por seguridad, antes de continuar debes establecer una contraseña
-          propia (distinta de tu cédula).
+          propia. {AYUDA_POLITICA}
         </p>
 
         <div className="space-y-4">
           <div className="space-y-2">
             <label className="block text-sm font-semibold text-gray-700">
-              Contraseña actual (tu cédula)
+              Contraseña actual (credencial temporal recibida)
             </label>
             <div className="relative">
               <input

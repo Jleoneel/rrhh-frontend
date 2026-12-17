@@ -1,5 +1,6 @@
 import { useAuth } from "../../../features/auth/AuthContext";
 import { esFinDeSesion } from "../../api/sesion";
+import { reglasIncumplidas, textoReglas } from "../../auth/politicaPassword";
 import {
   PlusCircle,
   Calendar,
@@ -76,11 +77,16 @@ export default function Header({ title, showNewAction = true, onNuevaAccion }) {
       return;
     }
 
-    if (form.passwordNueva.length < 6) {
+    // 01B.4C (P4-10, Q-C3): comprobación previa; decide el backend.
+    const reglas = reglasIncumplidas(form.passwordNueva, {
+      actual: form.passwordActual,
+      cedula: user?.cedula,
+    });
+    if (reglas.length) {
       Swal.fire({
         icon: "warning",
-        title: "Contraseña muy corta",
-        text: "La nueva contraseña debe tener al menos 6 caracteres",
+        title: "La contraseña no cumple la política",
+        text: textoReglas(reglas),
         confirmButtonColor: "#3b82f6",
       });
       return;

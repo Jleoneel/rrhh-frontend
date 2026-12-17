@@ -6,8 +6,13 @@ import NotificacionesToaster from "../../../features/notificaciones/components/N
 import { NotificacionesProvider } from "../../../features/notificaciones/context/NotificacionesProvider";
 import AvisoCertificadoP12 from "./AvisoCertificadoP12";
 import CambioPasswordObligatorio from "./CambioPasswordObligatorio";
+import { useAuth } from "../../../features/auth/AuthContext";
 
 export default function MainLayout() {
+  const { user } = useAuth();
+  // 01B.4C (D-08): con el cambio de contraseña pendiente la sesión solo puede
+  // cambiarla o cerrarse; la página no se monta (sus peticiones recibirían 403).
+  const restringida = user?.debe_cambiar_password === true;
   const [headerConfig, setHeaderConfig] = useState({
     title: "Dashboard",
     showNewAction: false,
@@ -28,7 +33,7 @@ export default function MainLayout() {
 
           <main className="flex-1 p-6 overflow-y-auto">
             {/* pasamos setter a las páginas */}
-            <Outlet context={{ setHeaderConfig }} />
+            {!restringida && <Outlet context={{ setHeaderConfig }} />}
           </main>
         </div>
 

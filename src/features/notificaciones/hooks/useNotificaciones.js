@@ -48,10 +48,13 @@ export function useNotificaciones() {
   const esFirmante = tipoUsuario === "FIRMANTE";
   const esServidor = tipoUsuario === "SERVIDOR";
   const esJefeArea = user?.cargo_nombre === "JEFE DE AREA";
+  // 01B.4C (D-08): sin cargas ni SSE mientras la cuenta deba cambiar la
+  // contraseña (el backend los rechaza con 403).
+  const activo = !!user && user.debe_cambiar_password !== true;
 
   // Cargar al montar
   useEffect(() => {
-    if (!user) return;
+    if (!activo) return;
 
     // Peticiones de la carga (funciones: la campana puede repetirlas).
     const promesas = [];
@@ -119,7 +122,7 @@ export function useNotificaciones() {
     // Una carga sustituida (cambio de usuario o desmontaje) se descarta.
     campana.cargar(promesas);
     return () => campana.cancelarCarga();
-  }, [user, esFirmante, esJefeArea, esServidor, campana]);
+  }, [user, activo, esFirmante, esJefeArea, esServidor, campana]);
 
   // SSE (01B.3): cada conexión queda ligada a la sesión. El servidor la cierra
   // con un evento: sesión revocada/expirada → fin de sesión; servicio no
@@ -131,27 +134,27 @@ export function useNotificaciones() {
 
   // SSE firmas (solo UATH/Gerente/Responsable)
   useEffect(() => {
-    if (!esFirmante || esJefeArea) return;
+    if (!activo || !esFirmante || esJefeArea) return;
     return suscribirSse("/firma-notificaciones/stream", (d) => campana.recibirAviso("FIRMA", d));
-  }, [esFirmante, esJefeArea, campana]);
+  }, [activo, esFirmante, esJefeArea, campana]);
 
   // SSE permisos firmante (jefes y UATH)
   useEffect(() => {
-    if (!esFirmante) return;
+    if (!activo || !esFirmante) return;
     return suscribirSse("/permisos/notificaciones/stream-firmante", (d) => campana.recibirAviso("PERMISO", d));
-  }, [esFirmante, campana]);
+  }, [activo, esFirmante, campana]);
 
   // SSE permisos servidor
   useEffect(() => {
-    if (!esServidor) return;
+    if (!activo || !esServidor) return;
     return suscribirSse("/permisos/notificaciones/stream-servidor", (d) => campana.recibirAviso("PERMISO", d));
-  }, [esServidor, campana]);
+  }, [activo, esServidor, campana]);
 
   // SSE recepción de Acciones de Personal (cualquier usuario autenticado)
   useEffect(() => {
-    if (!user) return;
+    if (!activo) return;
     return suscribirSse("/recepcion-notificaciones/stream", (d) => campana.recibirAviso("RECEPCION", d));
-  }, [user, campana]);
+  }, [activo, campana]);
 
   const marcarLeida = async (notif) => {
     // Lectura registrada en el backend (individual en FIRMA, P4-06); 404 →

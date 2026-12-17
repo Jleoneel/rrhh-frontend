@@ -25,6 +25,7 @@ import Modal from "../../../shared/components/ui/Modal";
 import StatCard from "../../../shared/components/ui/StatCard";
 import PageNumbers from "../../../shared/components/ui/PageNumbers";
 import { useOutletContext } from "react-router-dom";
+import { mostrarCredencialTemporal } from "../../../shared/auth/credencialTemporal";
 
 const Badge = ({ children, variant = "default" }) => {
   const variants = {
@@ -147,7 +148,6 @@ export default function GestionFirmantesUATH() {
   const [form, setForm] = useState({
     cedula: "",
     nombre: "",
-    password: "",
     activo: true,
     cargo: "ASISTENTE DE LA UATH",
   });
@@ -199,7 +199,7 @@ export default function GestionFirmantesUATH() {
   const abrirCrear = () => {
     setModalMode("crear");
     setEditando(null);
-    setForm({ cedula: "", nombre: "", password: "", activo: true, cargo: "ASISTENTE DE LA UATH" });
+    setForm({ cedula: "", nombre: "", activo: true, cargo: "ASISTENTE DE LA UATH" });
     setModalOpen(true);
   };
 
@@ -209,7 +209,6 @@ export default function GestionFirmantesUATH() {
     setForm({
       cedula: f.cedula,
       nombre: f.nombre,
-      password: "",
       activo: !!f.activo,
       cargo: f.cargo_nombre || f.cargo || "ASISTENTE DE LA UATH",
     });
@@ -245,38 +244,19 @@ export default function GestionFirmantesUATH() {
       return;
     }
 
-    if (modalMode === "crear" && !form.password.trim()) {
-      Swal.fire({
-        toast: true,
-        text: "Ingrese una contraseña para el nuevo firmante",
-        icon: "warning",
-        showConfirmButton: false,
-        timer: 2000,
-        position: "top-end",
-        background: "#ffffff",
-        color: "#1f2937",
-      });
-      return;
-    }
-
     try {
       if (modalMode === "crear") {
-        await api.post("/firmantes/uath", {
+        // 01B.4C (D-08, P4-08): el sistema genera la credencial temporal
+        // (72 h); se muestra una sola vez y no se conserva en la pantalla.
+        const { data } = await api.post("/firmantes/uath", {
           cedula: form.cedula,
           nombre: form.nombre,
-          password: form.password,
           cargo: form.cargo,
         });
-
-        Swal.fire({
-          toast: true,
-          text: "✓ Usuario UATH creado exitosamente",
-          icon: "success",
-          showConfirmButton: false,
-          timer: 2000,
-          position: "top-end",
-          background: "#ffffff",
-          color: "#1f2937",
+        setModalOpen(false);
+        await mostrarCredencialTemporal(Swal, data, {
+          titulo: "Usuario UATH creado",
+          titular: form.nombre,
         });
       } else {
         await api.put(`/firmantes/${editando.id}`, {
@@ -767,31 +747,13 @@ export default function GestionFirmantesUATH() {
                   </select>
                 </div>
 
-                <div className="space-y-2">
-                  <label className="block text-sm font-semibold text-gray-700">
-                    Contraseña inicial <span className="text-red-500">*</span>
-                  </label>
-                  <div className="relative">
-                    <Lock className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-gray-400" />
-                    <input
-                      type="password"
-                      value={form.password}
-                      onChange={(e) =>
-                        setForm((prev) => ({
-                          ...prev,
-                          password: e.target.value,
-                        }))
-                      }
-                      className="w-full border-2 border-gray-300 rounded-xl pl-11 pr-4 py-3.5 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all"
-                      placeholder="••••••••"
-                    />
-                  </div>
-                  <p className="text-xs text-gray-500 flex items-center gap-1">
-                    <AlertCircle className="h-4 w-4" />
-                    El usuario podrá cambiar su contraseña después del primer
-                    inicio de sesión
-                  </p>
-                </div>
+                <p className="text-sm text-gray-600 flex items-start gap-2">
+                  <AlertCircle className="h-4 w-4 mt-0.5 shrink-0" />
+                  El sistema generará una credencial temporal vigente 72 horas.
+                  Se mostrará una sola vez: entréguela por el canal
+                  institucional confidencial. El usuario deberá cambiarla en
+                  su primer acceso.
+                </p>
               </>
             )}
 

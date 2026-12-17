@@ -1,5 +1,5 @@
 import axios from "axios";
-import { esFinDeSesion, irAlLogin } from "./sesion";
+import { esFinDeSesion, irAlLogin, restriccionDeSesion, senalarCambioRequerido } from "./sesion";
 
 const api = axios.create({
   baseURL: `${import.meta.env.VITE_API_URL}/api`,
@@ -22,6 +22,11 @@ api.interceptors.request.use((config) => {
 // - 401 sin código en otras rutas: comportamiento anterior.
 // - 503 SESION_NO_VERIFICABLE: el servidor no pudo verificar la sesión; NO se
 //   cierra la sesión: el error llega al componente con su mensaje.
+// 01B.4C (D-08):
+// - 403 CAMBIO_PASSWORD_REQUERIDO: la cuenta debe cambiar su contraseña; se
+//   marca en la sesión local y se muestra el modal obligatorio.
+// - 403 CREDENCIAL_TEMPORAL_CADUCADA (fuera del login): la credencial temporal
+//   ya no está vigente; se termina la sesión local y se vuelve al login.
 api.interceptors.response.use(
   (response) => response,
   (error) => {
@@ -36,6 +41,12 @@ api.interceptors.response.use(
     ];
 
     const esRutaExcluida = rutasExcluidas.some((ruta) => url.includes(ruta));
+
+    const restriccion = restriccionDeSesion(error);
+    if (restriccion === "CAMBIO") senalarCambioRequerido();
+    if (restriccion === "CADUCADA" && !url.includes("auth/login") && !url.includes("auth/logout")) {
+      irAlLogin(codigo);
+    }
 
     if (status === 401 && !url.includes("auth/login") && !url.includes("auth/logout")) {
       if (esFinDeSesion(codigo)) {
