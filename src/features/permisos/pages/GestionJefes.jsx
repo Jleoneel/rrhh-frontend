@@ -21,6 +21,8 @@ import {
   Settings,
   Mail,
   SkipForward,
+  Bell,
+  BellOff,
 } from "lucide-react";
 import Swal from "sweetalert2";
 import api from "../../../shared/api/axios";
@@ -32,6 +34,7 @@ import {
   getServidoresDeUnidad,
   toggleActivoUnidad,
   toggleOmitirJefeSuperior,
+  toggleNotificarAprobaciones,
   actualizarDiasVacacionServidor,
   getPosiblesDuplicados,
   descartarDuplicado,
@@ -73,6 +76,7 @@ export default function GestionJefes() {
   const [mostrarTodas, setMostrarTodas] = useState(false);
   const [togglingActivoId, setTogglingActivoId] = useState(null);
   const [togglingOmitirId, setTogglingOmitirId] = useState(null);
+  const [togglingNotificarId, setTogglingNotificarId] = useState(null);
 
   // Configurar días de vacación anuales por servidor (override individual)
   const [modalDiasVacacionServidor, setModalDiasVacacionServidor] =
@@ -258,6 +262,43 @@ export default function GestionJefes() {
       });
     } finally {
       setTogglingOmitirId(null);
+    }
+  };
+
+  // Define si los permisos/vacaciones aprobados de esta unidad notifican
+  // al correo fijo configurado en Notificaciones (por defecto sí, para
+  // todas las unidades).
+  const handleToggleNotificarAprobaciones = async (unidad) => {
+    setTogglingNotificarId(unidad.id);
+    try {
+      await toggleNotificarAprobaciones(
+        unidad.id,
+        !unidad.notificar_aprobaciones,
+      );
+      Swal.fire({
+        toast: true,
+        icon: "success",
+        text: unidad.notificar_aprobaciones
+          ? "Esta unidad ya no notificará sus aprobaciones"
+          : "Esta unidad volverá a notificar sus aprobaciones",
+        timer: 2500,
+        showConfirmButton: false,
+        position: "top-end",
+        background: "#ffffff",
+        color: "#1f2937",
+      });
+      cargarDatos();
+    } catch (err) {
+      Swal.fire({
+        icon: "error",
+        title: "Error",
+        text: err.response?.data?.message || "Error actualizando la unidad",
+        confirmButtonColor: "#ef4444",
+        background: "#ffffff",
+        color: "#1f2937",
+      });
+    } finally {
+      setTogglingNotificarId(null);
     }
   };
 
@@ -875,6 +916,28 @@ export default function GestionJefes() {
                           <Loader2 size={16} className="animate-spin" />
                         ) : (
                           <SkipForward size={16} />
+                        )}
+                      </button>
+                      <button
+                        onClick={() => handleToggleNotificarAprobaciones(u)}
+                        disabled={togglingNotificarId === u.id}
+                        className={`p-3 rounded-xl transition-all hover:scale-110 group-hover:shadow-md disabled:opacity-50 disabled:hover:scale-100 ${
+                          u.notificar_aprobaciones === false
+                            ? "bg-gray-100 text-gray-500 hover:bg-gray-200"
+                            : "bg-blue-50 text-blue-600 hover:bg-blue-100"
+                        }`}
+                        title={
+                          u.notificar_aprobaciones === false
+                            ? "Esta unidad NO notifica sus aprobaciones al correo fijo — clic para activarlo"
+                            : "Esta unidad notifica sus aprobaciones al correo fijo — clic para desactivarlo"
+                        }
+                      >
+                        {togglingNotificarId === u.id ? (
+                          <Loader2 size={16} className="animate-spin" />
+                        ) : u.notificar_aprobaciones === false ? (
+                          <BellOff size={16} />
+                        ) : (
+                          <Bell size={16} />
                         )}
                       </button>
                       <button

@@ -58,6 +58,14 @@ export const toggleOmitirJefeSuperior = (unidadId, omitir) =>
       omitir,
     })
     .then((r) => r.data);
+// Define si los permisos/vacaciones aprobados de servidores de esta
+// unidad notifican al correo fijo configurado en Notificaciones.
+export const toggleNotificarAprobaciones = (unidadId, notificar) =>
+  api
+    .patch(`/permisos/unidades-organicas/${unidadId}/notificar-aprobaciones`, {
+      notificar,
+    })
+    .then((r) => r.data);
 export const asignarServidorAUnidad = (unidadId, servidorId) =>
   api
     .post(`/permisos/unidades-organicas/${unidadId}/asignar-servidor`, {
