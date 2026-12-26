@@ -28,6 +28,7 @@ import {
 } from "lucide-react";
 import Swal from "sweetalert2";
 import { horasADias } from "../../../shared/utils/horasADias";
+import { superaSaldo } from "../../../shared/utils/permisoConSaldo";
 import { calcularHorasPermiso } from "../../../shared/utils/calcularHorasPermiso";
 
 // Debe coincidir con TAMANO_MAXIMO_EVIDENCIA en
@@ -121,6 +122,13 @@ export default function PermisosServidor() {
     return horasNetas > 0 ? horasNetas : 0;
   };
 
+  const tipoElegido = tipos.find((t) => t.id == form.permiso_tipo_id)?.nombre;
+  const sinSaldoSuficiente = superaSaldo({
+    tipoNombre: tipoElegido,
+    horas: horasCalculadas(),
+    saldo,
+  });
+
   // Función para enviar solicitud
   const handleSubmit = async () => {
     if (
@@ -175,23 +183,20 @@ export default function PermisosServidor() {
       return;
     }
 
-    // Validar saldo solo para tipos que descuentan
-    const tiposQueDescuentan = ["Personal", "Calamidad Doméstica"];
-    if (tiposQueDescuentan.includes(tipoSeleccionado)) {
+    // Validar saldo solo para el tipo que lo descuenta
+    if (sinSaldoSuficiente) {
       const horasDisponibles = parseFloat(saldo?.horas_disponibles || 0);
-      if (horasCalculadas() > horasDisponibles) {
-        Swal.fire({
-          toast: true,
-          icon: "warning",
-          text: `Saldo insuficiente. Disponible: ${horasADias(horasDisponibles)}, Solicitado: ${horasADias(horasCalculadas())}`,
-          timer: 2500,
-          showConfirmButton: false,
-          position: "top-end",
-          background: "#ffffff",
-          color: "#1f2937",
-        });
-        return;
-      }
+      Swal.fire({
+        toast: true,
+        icon: "warning",
+        text: `Saldo insuficiente. Disponible: ${horasADias(horasDisponibles)}, Solicitado: ${horasADias(horasCalculadas())}`,
+        timer: 2500,
+        showConfirmButton: false,
+        position: "top-end",
+        background: "#ffffff",
+        color: "#1f2937",
+      });
+      return;
     }
 
     const confirm = await Swal.fire({
@@ -312,7 +317,7 @@ export default function PermisosServidor() {
     }
   };
 
-  const porcentajeUsado = saldo
+  const porcentajeUsado = saldo?.horas_totales > 0
     ? Math.round((saldo.horas_usadas / saldo.horas_totales) * 100)
     : 0;
 
@@ -423,21 +428,14 @@ export default function PermisosServidor() {
                 </p>
                 <button
                   onClick={() => setModalOpen(true)}
-                  disabled={
-                    submitting ||
-                    (["Personal", "Calamidad Doméstica"].includes(
-                      tipos.find((t) => t.id == form.permiso_tipo_id)?.nombre,
-                    ) &&
-                      horasCalculadas() >
-                        parseFloat(saldo?.horas_disponibles ?? 0))
-                  }
+                  disabled={submitting}
                   className="w-full py-3 bg-white text-blue-700 rounded-xl font-semibold hover:bg-blue-50 transition-all disabled:opacity-50 disabled:cursor-not-allowed shadow-lg"
                 >
                   Solicitar permiso
                 </button>
                 {saldo?.horas_disponibles <= 0 && (
                   <p className="text-xs text-red-200 mt-3 text-center">
-                    Sin saldo disponible
+                    Sin saldo para permisos personales
                   </p>
                 )}
               </div>
@@ -678,10 +676,7 @@ export default function PermisosServidor() {
                 {horasCalculadas() > 0 && (
                   <div
                     className={`p-4 rounded-xl flex items-center gap-3 ${
-                      ["Personal", "Calamidad Doméstica"].includes(
-                        tipos.find((t) => t.id == form.permiso_tipo_id)?.nombre,
-                      ) &&
-                      horasCalculadas() > parseFloat(saldo?.horas_disponibles)
+                      sinSaldoSuficiente
                         ? "bg-red-50 border border-red-200"
                         : "bg-blue-50 border border-blue-200"
                     }`}
@@ -689,11 +684,7 @@ export default function PermisosServidor() {
                     <Clock
                       size={20}
                       className={
-                        ["Personal", "Calamidad Doméstica"].includes(
-                          tipos.find((t) => t.id == form.permiso_tipo_id)
-                            ?.nombre,
-                        ) &&
-                        horasCalculadas() > parseFloat(saldo?.horas_disponibles)
+                        sinSaldoSuficiente
                           ? "text-red-500"
                           : "text-blue-500"
                       }
@@ -704,12 +695,7 @@ export default function PermisosServidor() {
                       </p>
                       <p
                         className={`text-lg font-bold ${
-                          ["Personal", "Calamidad Doméstica"].includes(
-                            tipos.find((t) => t.id == form.permiso_tipo_id)
-                              ?.nombre,
-                          ) &&
-                          horasCalculadas() >
-                            parseFloat(saldo?.horas_disponibles)
+                          sinSaldoSuficiente
                             ? "text-red-600"
                             : "text-blue-600"
                         }`}
@@ -717,11 +703,7 @@ export default function PermisosServidor() {
                         {horasADias(horasCalculadas())}
                       </p>
                     </div>
-                    {["Personal", "Calamidad Doméstica"].includes(
-                      tipos.find((t) => t.id == form.permiso_tipo_id)?.nombre,
-                    ) &&
-                      horasCalculadas() >
-                        parseFloat(saldo?.horas_disponibles) && (
+                    {sinSaldoSuficiente && (
                         <div className="flex items-center gap-1">
                           <AlertCircle size={14} className="text-red-500" />
                           <span className="text-xs text-red-600 font-medium">
@@ -848,11 +830,7 @@ export default function PermisosServidor() {
                   onClick={handleSubmit}
                   disabled={
                     submitting ||
-                    (form.permiso_tipo_id &&
-                      tipos.find((t) => t.id == form.permiso_tipo_id)
-                        ?.nombre === "Personal" &&
-                      horasCalculadas() >
-                        parseFloat(saldo?.horas_disponibles ?? 0)) ||
+                    sinSaldoSuficiente ||
                     (tipos.find((t) => t.id == form.permiso_tipo_id)?.nombre ===
                       "Calamidad Doméstica" &&
                       !form.archivo_evidencia)
