@@ -180,7 +180,7 @@ describe("01B.4C — sesión restringida en el cliente (D-08, N-05)", () => {
     assert.match(axios, /restriccion === "CAMBIO"\) senalarCambioRequerido\(\)/);
     assert.match(axios, /restriccion === "CADUCADA" && !url\.includes\("auth\/login"\)/);
     const layout = await leer("src/shared/components/Layout/MainLayout.jsx");
-    assert.match(layout, /\{!restringida && <Outlet/);
+    assert.match(layout, /\{!restringida && \(\s*<Suspense[\s\S]*?<Outlet/);
     assert.match(layout, /<CambioPasswordObligatorio \/>/);
     const proveedor = await leer("src/features/auth/AuthProvider.jsx");
     assert.match(proveedor, /addEventListener\(EVENTO_CAMBIO_REQUERIDO/);

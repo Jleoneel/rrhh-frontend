@@ -1,5 +1,5 @@
 import { Outlet } from "react-router-dom";
-import { useState } from "react";
+import { Suspense, useState } from "react";
 import Sidebar from "../Layout/Sidebar";
 import Header from "../Layout/Header";
 import NotificacionesToaster from "../../../features/notificaciones/components/NotificacionesToaster";
@@ -33,7 +33,11 @@ export default function MainLayout() {
 
           <main className="flex-1 p-6 overflow-y-auto">
             {/* pasamos setter a las páginas */}
-            {!restringida && <Outlet context={{ setHeaderConfig }} />}
+            {!restringida && (
+              <Suspense fallback={<p className="text-gray-500">Cargando…</p>}>
+                <Outlet context={{ setHeaderConfig }} />
+              </Suspense>
+            )}
           </main>
         </div>
 

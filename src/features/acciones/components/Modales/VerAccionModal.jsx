@@ -242,7 +242,7 @@ export default function VerAccionModal({ open, accion, onClose, onChanged }) {
                 </div>
                 <div className="flex items-center gap-3 mt-2 flex-wrap">
                   <span className="text-gray-300">
-                    {detalles.tipo_accion || "Sin tipo"}
+                    {detalles.tipo_accion || detalles.tipo_accion_nombre || "Sin tipo"}
                   </span>
                   <span className="text-gray-500">•</span>
                   <div className="flex items-center gap-2">

@@ -1,26 +1,29 @@
+import { lazy } from "react";
 import { Routes, Route, Navigate } from "react-router-dom";
 import Login from "./features/auth/pages/Login";
-import Dashboard from "./features/dashboard/pages/Dashboard";
 import MainLayout from "./shared/components/Layout/MainLayout";
 import ProtectedRoute from "./features/auth/ProtectedRoute";
-import AccionesList from "./features/acciones/pages/AccionesList";
-import GestionUsuarios from "./features/firmantes/components/GestionFirmantes";
-import Distributivo from "./features/distributivo/pages/Distributivo";
-import PermisosServidor from "./features/permisos/pages/PermisosServidor";
-import GestionPermisos from "./features/permisos/pages/GestionPermisos";
-import PermisosFirmante from "./features/permisos/pages/PermisosFirmante";
-import BandejaJefe from "./features/permisos/pages/BandejaJefe";
-import GestionJefes from "./features/permisos/pages/GestionJefes";
-import ReportePermisos from "./features/permisos/pages/ReportePermisos";
-import VacacionesServidor from "./features/permisos/pages/vacaciones/VacacionesServidor";
-import BandejaVacaciones from "./features/permisos/pages/vacaciones/BandejaVacaciones";
-import ReporteVacaciones from "./features/permisos/pages/vacaciones/ReporteVacaciones";
-import VacacionesFirmante from "./features/permisos/pages/vacaciones/VacacionesFirmante";
-import MiCertificado from "./features/permisos/pages/MiCertificado";
-import CronogramaVacaciones from "./features/permisos/pages/CronogramaVacaciones";
-import AccionesRecepcionServidor from "./features/acciones/pages/AccionesRecepcionServidor";
-import Auditoria from "./features/auditoria/pages/Auditoria";
 
+// Cada página se descarga al entrar en ella (N-20). La espera se muestra en
+// MainLayout; si hubo un despliegue entretanto, ver main.jsx.
+const Dashboard = lazy(() => import("./features/dashboard/pages/Dashboard"));
+const AccionesList = lazy(() => import("./features/acciones/pages/AccionesList"));
+const GestionUsuarios = lazy(() => import("./features/firmantes/components/GestionFirmantes"));
+const Distributivo = lazy(() => import("./features/distributivo/pages/Distributivo"));
+const PermisosServidor = lazy(() => import("./features/permisos/pages/PermisosServidor"));
+const GestionPermisos = lazy(() => import("./features/permisos/pages/GestionPermisos"));
+const PermisosFirmante = lazy(() => import("./features/permisos/pages/PermisosFirmante"));
+const BandejaJefe = lazy(() => import("./features/permisos/pages/BandejaJefe"));
+const GestionJefes = lazy(() => import("./features/permisos/pages/GestionJefes"));
+const ReportePermisos = lazy(() => import("./features/permisos/pages/ReportePermisos"));
+const VacacionesServidor = lazy(() => import("./features/permisos/pages/vacaciones/VacacionesServidor"));
+const BandejaVacaciones = lazy(() => import("./features/permisos/pages/vacaciones/BandejaVacaciones"));
+const ReporteVacaciones = lazy(() => import("./features/permisos/pages/vacaciones/ReporteVacaciones"));
+const VacacionesFirmante = lazy(() => import("./features/permisos/pages/vacaciones/VacacionesFirmante"));
+const MiCertificado = lazy(() => import("./features/permisos/pages/MiCertificado"));
+const CronogramaVacaciones = lazy(() => import("./features/permisos/pages/CronogramaVacaciones"));
+const AccionesRecepcionServidor = lazy(() => import("./features/acciones/pages/AccionesRecepcionServidor"));
+const Auditoria = lazy(() => import("./features/auditoria/pages/Auditoria"));
 
 export default function App() {
   return (

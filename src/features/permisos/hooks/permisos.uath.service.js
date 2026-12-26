@@ -39,8 +39,6 @@ export const actualizarSaldo = (id, data) =>
 
 // Jefes
 export const getJefes = () => api.get("/permisos/jefes").then((r) => r.data);
-export const asignarJefe = (data) =>
-  api.post("/permisos/jefes", data).then((r) => r.data);
 
 // 01B.4C: sin contraseña; la respuesta trae la credencial temporal.
 export const crearJefeFirmante = ({ cedula, nombre, unidad_organica_id }) =>

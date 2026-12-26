@@ -1021,13 +1021,14 @@ export default function CronogramaVacaciones() {
         </div>
       )}
 
-      <CronogramaGanttModal
-        open={modalCalendario}
-        onClose={() => setModalCalendario(false)}
-        anio={anio}
-        unidadFiltro={unidadFiltro}
-        search={search}
-      />
+      {modalCalendario && (
+        <CronogramaGanttModal
+          onClose={() => setModalCalendario(false)}
+          anio={anio}
+          unidadFiltro={unidadFiltro}
+          search={search}
+        />
+      )}
 
       <OnboardingModal
         open={mostrarOnboarding}

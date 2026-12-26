@@ -75,10 +75,13 @@ function celdasDelMes(fecha) {
 // área, todo el hospital para UATH/admin) — una fila por servidor con sus
 // bloques de vacaciones del año marcados sobre el calendario, para comparar
 // de un vistazo quién se va cuándo.
+//
+// Se monta al abrirlo (CronogramaVacaciones.jsx): cada apertura empieza
+// cargando y sin bloque seleccionado.
 export default function CronogramaGanttModal({
-  open, onClose, anio, unidadFiltro, search,
+  onClose, anio, unidadFiltro, search,
 }) {
-  const [cargando, setCargando] = useState(false);
+  const [cargando, setCargando] = useState(true);
   const [filas, setFilas] = useState([]);
   const [soloConVacaciones, setSoloConVacaciones] = useState(true);
   // Bloque cuya barra fue clickeada: { clave, nombre, fecha_desde,
@@ -88,17 +91,18 @@ export default function CronogramaGanttModal({
   const [bloqueActivo, setBloqueActivo] = useState(null);
 
   useEffect(() => {
-    if (!open) return;
-    setCargando(true);
-    setBloqueActivo(null);
+    let vigente = true;
     const params = { anio };
     if (unidadFiltro) params.unidad_organica_id = unidadFiltro;
     if (search) params.search = search;
     getCronogramaParaExportar(params)
-      .then((res) => setFilas(res.data))
-      .catch(() => setFilas([]))
-      .finally(() => setCargando(false));
-  }, [open, anio, unidadFiltro, search]);
+      .then((res) => vigente && setFilas(res.data))
+      .catch(() => vigente && setFilas([]))
+      .finally(() => vigente && setCargando(false));
+    return () => {
+      vigente = false;
+    };
+  }, [anio, unidadFiltro, search]);
 
   const marcasMeses = useMemo(() => offsetsMeses(anio), [anio]);
   const totalDiasAnio = useMemo(() => diasEnAnio(anio), [anio]);
@@ -106,8 +110,6 @@ export default function CronogramaGanttModal({
   const filasVisibles = soloConVacaciones
     ? filas.filter((f) => f.bloques.length > 0)
     : filas;
-
-  if (!open) return null;
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center">
