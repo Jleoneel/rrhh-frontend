@@ -138,18 +138,3 @@ export function colorNotificacion(n) {
   if (n.tipo === "RECHAZADO") return "bg-red-50 border-l-4 border-red-400";
   return "bg-yellow-50 border-l-4 border-yellow-400";
 }
-
-// A qué ruta debe navegar un click sobre la notificación, según el tipo de
-// usuario actual (independiente de si es Jefe de Área/Gerente/UATH: esas
-// variantes comparten las mismas rutas de bandeja, solo el servidor difiere).
-export function rutaParaCategoria(categoria, tipoUsuario) {
-  const esServidor = tipoUsuario === "SERVIDOR";
-  if (categoria === "RECEPCION") return "/servidor/acciones";
-  if (categoria === "FIRMA") return "/acciones";
-  if (categoria === "PERMISO")
-    return esServidor ? "/servidor/permisos" : "/permisos/bandeja";
-  if (categoria === "VACACION")
-    return esServidor ? "/servidor/vacaciones" : "/permisos/bandeja-vacaciones";
-  if (categoria === "CRONOGRAMA") return "/servidor/vacaciones";
-  return null;
-}

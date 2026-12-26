@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
-import { puedeVerRuta, rutaInicial } from "../src/shared/auth/accesoRutas.js";
+import { puedeVerRuta, rutaInicial, rutaParaCategoria } from "../src/shared/auth/accesoRutas.js";
 import { CARGO_IDS } from "../src/shared/auth/roles.js";
 
 const leer = (r) => readFile(new URL(`../src/${r}`, import.meta.url), "utf8");
@@ -66,4 +66,16 @@ test("mayúsculas, barra final y rutas desconocidas no saltan la regla", () => {
   }
   assert.equal(puedeVerRuta(PERSONAS.admin, "/Permisos/GESTION/"), true);
   assert.equal(puedeVerRuta(null, "/dashboard"), false);
+});
+
+test("una notificación lleva a una página que la persona puede abrir", () => {
+  for (const [quien, user] of Object.entries(PERSONAS)) {
+    for (const c of ["RECEPCION", "PERMISO", "VACACION", "CRONOGRAMA"]) {
+      assert.equal(puedeVerRuta(user, rutaParaCategoria(c, user) ?? ""), true, `${quien} ${c}`);
+    }
+  }
+  assert.equal(rutaParaCategoria("PERMISO", PERSONAS.jefe), "/permisos/bandeja");
+  assert.equal(rutaParaCategoria("PERMISO", PERSONAS.servidor), "/servidor/permisos");
+  assert.equal(rutaParaCategoria("FIRMA", PERSONAS.jefe), null);
+  assert.equal(rutaParaCategoria("FIRMA", PERSONAS.jefeQueFirma), "/acciones");
 });

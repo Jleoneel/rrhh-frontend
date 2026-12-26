@@ -55,3 +55,16 @@ export function rutaInicial(user) {
   if (esServidor(user)) return "/servidor/permisos";
   return esJefeArea(user) ? "/permisos/bandeja" : "/dashboard";
 }
+
+const RUTAS_NOTIFICACION = {
+  RECEPCION: ["/servidor/acciones"],
+  FIRMA: ["/acciones"],
+  PERMISO: ["/servidor/permisos", "/permisos/bandeja", "/permisos/gestion", "/permisos/mis-permisos-jefe"],
+  VACACION: ["/servidor/vacaciones", "/permisos/bandeja-vacaciones", "/permisos/mis-vacaciones"],
+  CRONOGRAMA: ["/servidor/vacaciones", "/permisos/mis-vacaciones"],
+};
+
+/** A dónde lleva una notificación: la primera página que la persona puede abrir. */
+export function rutaParaCategoria(categoria, user) {
+  return RUTAS_NOTIFICACION[categoria]?.find((r) => puedeVerRuta(user, r)) ?? null;
+}

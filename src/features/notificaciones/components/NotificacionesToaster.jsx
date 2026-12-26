@@ -1,3 +1,4 @@
+import { rutaParaCategoria } from "../../../shared/auth/accesoRutas";
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { AnimatePresence, motion } from "framer-motion"; // eslint-disable-line no-unused-vars
@@ -8,7 +9,6 @@ import {
   renderIconoNotificacion,
   renderMensajeNotificacion,
   colorNotificacion,
-  rutaParaCategoria,
 } from "../utils/notificacionDisplay";
 
 const DURACION_MS = 6000;
@@ -49,7 +49,7 @@ export default function NotificacionesToaster() {
 
   if (!actual) return null;
 
-  const ruta = rutaParaCategoria(actual.categoria, user?.tipo_usuario);
+  const ruta = rutaParaCategoria(actual.categoria, user);
 
   const irAlModulo = () => {
     setCola((prev) => prev.slice(1));
