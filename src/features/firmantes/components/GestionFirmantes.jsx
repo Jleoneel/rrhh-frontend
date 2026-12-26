@@ -26,6 +26,7 @@ import StatCard from "../../../shared/components/ui/StatCard";
 import PageNumbers from "../../../shared/components/ui/PageNumbers";
 import { useOutletContext } from "react-router-dom";
 import { mostrarCredencialTemporal } from "../../../shared/auth/credencialTemporal";
+import { CARGOS_ASIGNABLES } from "../../../shared/auth/roles";
 
 const Badge = ({ children, variant = "default" }) => {
   const variants = {
@@ -92,7 +93,7 @@ const FirmanteRow = ({ firmante, onEdit, onToggleActive }) => {
       </td>
 
       <td className="py-5 px-6">
-        <Badge variant={cargoColor[firmante.cargo_nombre] || "default"}>
+        <Badge variant={cargoColor[firmante.cargo_clave] || "default"}>
           <Shield className="h-4 w-4" />
           {firmante.cargo_nombre || "Sin cargo"}
         </Badge>
@@ -210,7 +211,7 @@ export default function GestionFirmantesUATH() {
       cedula: f.cedula,
       nombre: f.nombre,
       activo: !!f.activo,
-      cargo: f.cargo_nombre || f.cargo || "ASISTENTE DE LA UATH",
+      cargo: f.cargo_clave || "ASISTENTE DE LA UATH",
     });
     setModalOpen(true);
   };
@@ -728,25 +729,11 @@ export default function GestionFirmantesUATH() {
                     }
                     className="w-full border-2 border-gray-300 rounded-xl px-4 py-3.5 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                   >
-                    <option value="ASISTENTE DE LA UATH">
-                      Asistente de la UATH
-                    </option>
-                    <option value="TRABAJADORA SOCIAL INSITITUCIONAL">
-                      Trabajadora Social Insititucional
-                    </option>
-                    <option value="RESPONSABLE DE LA UATH">
-                      Responsable de la UATH
-                    </option>
-                    <option value="JEFE DE AREA">Jefe de Área</option>
-                    <option value="GERENTE HOSPITALARIO ENCARGADO">
-                      Gerente Hospitalario Encargado
-                    </option>
-                    <option value="ADMINISTRADOR DEL SISTEMA">
-                      Administrador del Sistema
-                    </option>
-                    <option value="ANALISTA DE TALENTO HUMANO">
-                      Analista de Talento Humano
-                    </option>
+                    {CARGOS_ASIGNABLES.map(([clave, etiqueta]) => (
+                      <option key={clave} value={clave}>
+                        {etiqueta}
+                      </option>
+                    ))}
                   </select>
                 </div>
 
@@ -773,25 +760,11 @@ export default function GestionFirmantesUATH() {
                     }
                     className="w-full border-2 border-gray-300 rounded-xl px-4 py-3.5 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                   >
-                    <option value="ASISTENTE DE LA UATH">
-                      Asistente de la UATH
-                    </option>
-                    <option value="TRABAJADORA SOCIAL INSITITUCIONAL">
-                      Trabajadora Social Insititucional
-                    </option>
-                    <option value="RESPONSABLE DE LA UATH">
-                      Responsable de la UATH
-                    </option>
-                    <option value="JEFE DE AREA">Jefe de Área</option>
-                    <option value="GERENTE HOSPITALARIO ENCARGADO">
-                      Gerente Hospitalario Encargado
-                    </option>
-                    <option value="ADMINISTRADOR DEL SISTEMA">
-                      Administrador del Sistema
-                    </option>
-                    <option value="ANALISTA DE TALENTO HUMANO">
-                      Analista de Talento Humano
-                    </option>
+                    {CARGOS_ASIGNABLES.map(([clave, etiqueta]) => (
+                      <option key={clave} value={clave}>
+                        {etiqueta}
+                      </option>
+                    ))}
                   </select>
                 </div>
 

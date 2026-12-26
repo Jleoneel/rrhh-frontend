@@ -7,16 +7,9 @@ import NuevaAccionModal from "../components/Modales/NuevaAccionModal";
 import AnexosModal from "../components/Modales/AnexosModal";
 import Swal from "sweetalert2";
 import api from "../../../shared/api/axios";
+import { esAsistenteUath, esResponsableUath } from "../../../shared/auth/roles";
 
 // Constantes para IDs de roles
-const ROLES = {
-  ASISTENTE_UATH: "78de3b9c-a2f4-41ed-9823-bb72ee56d1f4",
-  AUXILIAR_UATH: "5a7d49dd-926e-4eaa-8127-b05e9dae7e53",
-  ANALISTA_TALENTO_HUMANO: "ae067d84-f43e-4c73-bab4-985f963331fa",
-  RESPONSABLE_UATH: "718d8402-0f5e-4b58-af36-08564d8e496a",
-  ADMINISTRADOR_SISTEMA: "c0c2cc49-4e23-43e8-aef8-835ae52ae7dc",
-};
-
 const initialFilters = {
   estado: "",
   tipo_accion: "",
@@ -391,21 +384,14 @@ const handleEliminarAccion = async (accion) => {
   };
 
   // Verificar permisos de usuario
-  const esAsistenteUATH = [
-    ROLES.ASISTENTE_UATH,
-    ROLES.AUXILIAR_UATH,
-    ROLES.ANALISTA_TALENTO_HUMANO,
-  ].includes(user?.cargo_id);
+  const esAsistenteUATH = esAsistenteUath(user);
   const esAdmin = user?.es_admin === true; // ← aquí
-  const puedeEliminarAccion = [
-    ROLES.RESPONSABLE_UATH,
-    ROLES.ADMINISTRADOR_SISTEMA,
-  ].includes(user?.cargo_id);
+  const puedeEliminarAccion = esResponsableUath(user) || esAdmin;
   // Igual que esAsistenteUATH, pero además habilita a RESPONSABLE DE LA UATH.
   // Se mantiene separado de esAsistenteUATH porque ese booleano también
   // controla el botón de Descargar PDF, que no debe verse afectado.
   const puedeEditarAccion =
-    esAsistenteUATH || user?.cargo_id === ROLES.RESPONSABLE_UATH || esAdmin;
+    esAsistenteUATH || esResponsableUath(user) || esAdmin;
   // Mismo conjunto de cargos autorizados que puedeEliminarAccion
   // (RESPONSABLE DE LA UATH y ADMINISTRADOR DEL SISTEMA); se mantiene
   // como constante aparte por claridad semántica, no porque la regla de

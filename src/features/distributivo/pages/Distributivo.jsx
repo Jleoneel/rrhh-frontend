@@ -267,9 +267,10 @@ export default function AdjuntarDistributivo() {
                   <div>
                     <p className="text-sm font-medium text-blue-800">Formato esperado</p>
                     <p className="text-xs text-blue-700 mt-1 leading-relaxed">
-                      El archivo debe contener las columnas: cédula, nombres, unidad_orgánica, denominación_puesto, 
-                      escala_ocupacional, grado, rmu, partida_individual, proceso_institucional, nivel_gestion, lugar_trabajo.
-                      Las filas con errores serán omitidas y registradas en el log.
+                      La primera fila debe llevar los títulos del distributivo oficial, escritos igual: NÚMERO IDENTIFICACIÓN,
+                      TIPO IDENTIFICACIÓN, NOMBRES, ESTADO DEL SERVIDOR, UNIDAD ORGÁNICA, DENOMINACIÓN PUESTO, PARTIDA INDIVIDUAL,
+                      ESTADO DEL PUESTO, GRADO, RMU PUESTO, ESCALA OCUPACIONAL, RÉGIMEN LABORAL, MODALIDAD LABORAL, NIVEL OCUPACIONAL,
+                      FECHA INICIO, FECHA FIN, PROVINCIA y CANTON, además de las columnas CÓDIGO de cada uno.
                     </p>
                   </div>
                 </div>

@@ -48,6 +48,7 @@ import {
   getCronogramaParaExportar,
   getUnidadesResumen,
 } from "../hooks/cronogramaVacaciones.service";
+import { esAsistenteUath, esJefeArea as tieneCargoJefeArea, esResponsableUath } from "../../../shared/auth/roles";
 
 registerLocale("es", es);
 
@@ -199,15 +200,9 @@ export default function CronogramaVacaciones() {
   // del sistema (Sidebar.jsx), no el es_jefe amplio que ya filtra el acceso
   // al módulo completo (ese también deja entrar a jefe superior/gerente).
   const { user: firmante } = useAuth();
-  const cargoNombre = firmante?.cargo_nombre || "";
   const esAdmin = firmante?.es_admin === true;
-  const esJefeArea = cargoNombre === "JEFE DE AREA";
-  const esTalentoHumano = [
-    "ASISTENTE DE LA UATH",
-    "TRABAJADORA SOCIAL INSTITUCIONAL",
-    "ANALISTA DE TALENTO HUMANO",
-    "RESPONSABLE DE LA UATH",
-  ].includes(cargoNombre);
+  const esJefeArea = tieneCargoJefeArea(firmante);
+  const esTalentoHumano = esAsistenteUath(firmante) || esResponsableUath(firmante);
   const puedeVerCalendario = esJefeArea || esTalentoHumano || esAdmin;
   const [modalCalendario, setModalCalendario] = useState(false);
 

@@ -694,8 +694,7 @@ export default function ReportePermisos() {
                         <ObservacionPopover texto={p.observacion_jefe} />
                       </td>
                       <td className="px-6 py-4">
-                        {p.tipo_permiso === "Calamidad Doméstica" &&
-                        p.archivo_evidencia ? (
+                        {p.archivo_evidencia ? (
                           <button
                             type="button"
                             onClick={() => abrirArchivo(p.archivo_evidencia)}

@@ -18,29 +18,7 @@ import {
   Paperclip,
   Calendar,
 } from "lucide-react";
-
-const CARGO_IDS_EQUIVALENTES = {
-  "78de3b9c-a2f4-41ed-9823-bb72ee56d1f4": [
-    "78de3b9c-a2f4-41ed-9823-bb72ee56d1f4",
-    "5a7d49dd-926e-4eaa-8127-b05e9dae7e53",
-    "ae067d84-f43e-4c73-bab4-985f963331fa",
-  ],
-  "5a7d49dd-926e-4eaa-8127-b05e9dae7e53": [
-    "78de3b9c-a2f4-41ed-9823-bb72ee56d1f4",
-    "5a7d49dd-926e-4eaa-8127-b05e9dae7e53",
-    "ae067d84-f43e-4c73-bab4-985f963331fa",
-  ],
-  "ae067d84-f43e-4c73-bab4-985f963331fa": [
-    "78de3b9c-a2f4-41ed-9823-bb72ee56d1f4",
-    "5a7d49dd-926e-4eaa-8127-b05e9dae7e53",
-    "ae067d84-f43e-4c73-bab4-985f963331fa",
-  ],
-};
-
-const cargoPuedeActuarComo = (cargoActualId, cargoRequeridoId) =>
-  (CARGO_IDS_EQUIVALENTES[cargoRequeridoId] || [cargoRequeridoId]).includes(
-    cargoActualId,
-  );
+import { cargoPuedeActuarComo } from "../../../../shared/auth/roles";
 
 export default function VerAccionModal({ open, accion, onClose, onChanged }) {
   const accionId = accion?.id;
@@ -475,7 +453,7 @@ export default function VerAccionModal({ open, accion, onClose, onChanged }) {
                     </p>
                     <p className="text-sm text-gray-500 mt-1">
                       {detalles.estado === "BORRADOR"
-                        ? "Al enviar a revisión se generará el flujo de firmas"
+                        ? "Esta acción no tiene un flujo de firmas"
                         : "Esta acción no requiere firmas"}
                     </p>
                   </div>

@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import Swal from "sweetalert2";
 import { consumirMotivo } from "../../../shared/api/sesion";
+import { esJefeArea } from "../../../shared/auth/roles";
 
 const Login = () => {
   const { login } = useAuth();
@@ -61,11 +62,10 @@ const Login = () => {
       login(res.data.token, res.data.firmante);
       // ← Redirigir según tipo de usuario
       const tipoUsuario = res.data.firmante?.tipo_usuario;
-      const cargoNombre = res.data.firmante?.cargo_nombre;
 
       if (tipoUsuario === "SERVIDOR") {
         navigate("/servidor/permisos", { replace: true });
-      } else if (cargoNombre === "JEFE DE AREA") {
+      } else if (esJefeArea(res.data.firmante)) {
         navigate("/permisos/bandeja", { replace: true });
       } else {
         navigate("/dashboard", { replace: true });

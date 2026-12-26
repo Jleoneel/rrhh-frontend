@@ -23,6 +23,7 @@ import { useAuth } from "../../../features/auth/AuthContext";
 import { verCronogramaVacaciones } from "./menuAlcance";
 import { useNotificacionesCtx } from "../../../features/notificaciones/context/NotificacionesContext";
 import { useState, useEffect } from "react";
+import { esAsistenteUath, esGerente as tieneCargoGerente, esJefeArea as tieneCargoJefeArea, esResponsableUath } from "../../../shared/auth/roles";
 
 // Qué categoría de notificación corresponde a cada ruta del menú — mismas
 // categorías que ya usa useNotificaciones() (FIRMA, RECEPCION, PERMISO,
@@ -89,18 +90,14 @@ export default function Sidebar() {
     submenu?.some((sub) => location.pathname === sub.path);
 
   const tipoUsuario = Firmante?.tipo_usuario || "FIRMANTE";
-  const cargoNombre = Firmante?.cargo_nombre || "";
   const esAdmin = Firmante?.es_admin === true;
-  const puedeVerUsuarios = esAdmin;
   const es_jefe = Firmante?.es_jefe || false;
-  const esJefeArea = cargoNombre === "JEFE DE AREA";
-  const esGerente = cargoNombre === "GERENTE HOSPITALARIO ENCARGADO";
-  const esResponsableUATH = cargoNombre === "RESPONSABLE DE LA UATH";
-  const esAsistenteUATH = [
-    "ASISTENTE DE LA UATH",
-    "TRABAJADORA SOCIAL INSTITUCIONAL",
-    "ANALISTA DE TALENTO HUMANO",
-  ].includes(cargoNombre);
+  const esJefeArea = tieneCargoJefeArea(Firmante);
+  const esGerente = tieneCargoGerente(Firmante);
+  const esResponsableUATH = esResponsableUath(Firmante);
+  const esAsistenteUATH = esAsistenteUath(Firmante);
+  // Mismos cargos que admite el backend (requireAdministracionUath).
+  const administraUath = esAdmin || esResponsableUATH;
   const verCronograma = verCronogramaVacaciones({
     esAdmin,
     esJefe: es_jefe === true,
@@ -388,17 +385,21 @@ export default function Sidebar() {
                 title: "Configuración",
                 icon: <Settings size={20} />,
                 submenu: [
-                  {
-                    title: "Adjuntar Distributivo",
-                    path: "/AdjuntarDistributivo",
-                    icon: <FileSpreadsheet size={16} />,
-                  },
+                  ...(administraUath
+                    ? [
+                        {
+                          title: "Adjuntar Distributivo",
+                          path: "/AdjuntarDistributivo",
+                          icon: <FileSpreadsheet size={16} />,
+                        },
+                      ]
+                    : []),
                   {
                     title: "Mi Certificado",
                     path: "/permisos/mi-certificado",
                     icon: <ShieldCheck size={16} />,
                   },
-                  ...(puedeVerUsuarios || esAsistenteUATH
+                  ...(administraUath
                     ? [
                         {
                           title: "Usuarios UATH",

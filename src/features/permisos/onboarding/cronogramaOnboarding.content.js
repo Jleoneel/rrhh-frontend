@@ -28,7 +28,7 @@ export const SLIDES_JEFE = [
     icon: Plus,
     titulo: "Planifica un bloque",
     descripcion:
-      'Con "+ Nuevo bloque" eliges al servidor y el rango de fechas que le propones para sus vacaciones del año.',
+      'Con el botón "Planificar" de cada servidor eliges el rango de fechas que le propones para sus vacaciones del año.',
   },
   {
     icon: CalendarRange,

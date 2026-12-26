@@ -5,6 +5,7 @@ import { FlujoEventos } from "../../../shared/api/flujoEventos";
 import { irAlLogin, cierreVoluntarioEnCurso } from "../../../shared/api/sesion";
 import { crearSuscripcionSse } from "../suscripcionSse";
 import { crearCampana, rutasMarcarTodas } from "../estadoNotificaciones";
+import { esJefeArea as tieneCargoJefeArea } from "../../../shared/auth/roles";
 
 // Vacía en producción: mismo origen, a través del proxy, como el resto de las
 // llamadas (N-02).
@@ -45,7 +46,7 @@ export function useNotificaciones() {
   const tipoUsuario = user?.tipo_usuario;
   const esFirmante = tipoUsuario === "FIRMANTE";
   const esServidor = tipoUsuario === "SERVIDOR";
-  const esJefeArea = user?.cargo_nombre === "JEFE DE AREA";
+  const esJefeArea = tieneCargoJefeArea(user);
   // 01B.4C (D-08): sin cargas ni SSE mientras la cuenta deba cambiar la
   // contraseña (el backend los rechaza con 403).
   const activo = !!user && user.debe_cambiar_password !== true;

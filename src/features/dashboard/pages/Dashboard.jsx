@@ -237,7 +237,7 @@ export default function Dashboard() {
               <p className="text-sm text-gray-600">
                 <span className="font-semibold">Análisis:</span>{" "}
                 {resumen?.borrador > resumen?.aprobadas + resumen?.en_revision
-                  ? "Hay una alta cantidad de borradores pendientes. Se recomienda completar y enviar a revisión."
+                  ? "Hay una alta cantidad de borradores pendientes. Se recomienda completarlos e iniciar su firma."
                   : resumen?.en_revision > 5
                   ? "Existen varias acciones en revisión que requieren atención prioritaria."
                   : "El flujo de aprobación se encuentra dentro de parámetros normales."}

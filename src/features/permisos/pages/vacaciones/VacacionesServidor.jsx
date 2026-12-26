@@ -478,7 +478,7 @@ export default function VacacionesServidor() {
     );
   };
 
-  const porcentajeUsado = saldo
+  const porcentajeUsado = saldo?.horas_totales > 0
     ? Math.round((saldo.horas_usadas / saldo.horas_totales) * 100)
     : 0;
 

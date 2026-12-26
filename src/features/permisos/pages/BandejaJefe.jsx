@@ -458,8 +458,7 @@ export default function BandejaJefe() {
                           </div>
                         )}
                       </div>
-                      {p.tipo_permiso === "Calamidad Doméstica" &&
-                        p.archivo_evidencia && (
+                      {p.archivo_evidencia && (
                           <button
                             type="button"
                             onClick={() => abrirArchivo(p.archivo_evidencia)}

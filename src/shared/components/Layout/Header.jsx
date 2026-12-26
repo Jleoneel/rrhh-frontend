@@ -18,15 +18,11 @@ import LogoutButton from "../Layout/logoutButton";
 import { NotificacionesBell } from "../../../features/notificaciones/components/FirmaNotificacionesBell";
 import TipoServidorModal from "../../../features/acciones/components/Modales/TipoServidorModal";
 import ServidorManualModal from "../servidores/ServidorManualModal";
+import { esAsistenteUath } from "../../../shared/auth/roles";
 
 export default function Header({ title, showNewAction = true, onNuevaAccion }) {
   const { user, cerrarSesionLocal } = useAuth();
-  const isUATH =
-    [
-      "ASISTENTE DE LA UATH",
-      "TRABAJADORA SOCIAL INSTITUCIONAL",
-      "ANALISTA DE TALENTO HUMANO",
-    ].includes(user?.cargo_nombre) || user?.es_admin === true;
+  const isUATH = esAsistenteUath(user) || user?.es_admin === true;
 
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const [modalOpen, setModalOpen] = useState(false);
