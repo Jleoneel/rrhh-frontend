@@ -586,7 +586,7 @@ export default function NuevaAccionModal({
                 <ul class="list-disc pl-5 text-blue-700 mt-2">
                   <li>Editar la acción más tarde</li>
                   <li>Agregar más documentos</li>
-                  <li>Enviar a revisión cuando esté lista</li>
+                  <li>Iniciar el flujo de firmas cuando esté lista</li>
                 </ul>
               </div>
             </div>
