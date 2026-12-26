@@ -23,6 +23,7 @@ const PROPIAS = ["/permisos/mis-permisos-jefe", "/permisos/mis-vacaciones", "/se
 const GESTION = ["/permisos/gestion", "/permisos/jefes", "/permisos/reporte"];
 const BANDEJAS = ["/permisos/bandeja", "/permisos/bandeja-vacaciones"];
 const CRONO = "/permisos/cronograma-vacaciones";
+const BIOMETRICOS = ["panel", "asistencia", "marcaciones", "mapeo", "dispositivos", "horario"].map((r) => `/biometricos/${r}`);
 const PANEL = ["/dashboard", "/acciones"];
 const ESPERADO = {
   servidor: ["/servidor/permisos", "/servidor/vacaciones", "/servidor/acciones", "/permisos/mi-certificado"],
@@ -30,14 +31,15 @@ const ESPERADO = {
   jefeSinUnidad: [...PROPIAS, ...BANDEJAS],
   jefeQueFirma: [...PROPIAS, ...BANDEJAS, CRONO, "/acciones"],
   gerente: [...PROPIAS, ...BANDEJAS, CRONO, ...PANEL],
-  asistente: [...PROPIAS, ...GESTION, CRONO, ...PANEL, "/permisos/reporte-vacaciones"],
-  responsable: [...PROPIAS, ...GESTION, CRONO, ...PANEL, "/permisos/reporte-vacaciones", "/permisos/bandeja-vacaciones", "/GestionUsuarios", "/AdjuntarDistributivo"],
+  asistente: [...PROPIAS, ...BIOMETRICOS, ...GESTION, CRONO, ...PANEL, "/permisos/reporte-vacaciones"],
+  responsable: [...PROPIAS, ...BIOMETRICOS, ...GESTION, CRONO, ...PANEL, "/permisos/reporte-vacaciones", "/permisos/bandeja-vacaciones", "/GestionUsuarios", "/AdjuntarDistributivo"],
   otroConUnidad: [...PROPIAS, ...BANDEJAS, CRONO, ...PANEL, "/permisos/reporte-vacaciones"],
   otro: [...PROPIAS, ...PANEL, "/permisos/reporte-vacaciones"],
 };
 
 const rutasDeApp = async () =>
-  [...(await leer("App.jsx")).matchAll(/path="(\/[^"]+)"/g)].map((m) => m[1]).filter((r) => r !== "/login");
+  // Sin las que solo redirigen a otra.
+  [...(await leer("App.jsx")).matchAll(/path="(\/[^"]+)"(?! element=\{<Navigate)/g)].map((m) => m[1]).filter((r) => r !== "/login");
 
 test("cada persona abre exactamente sus páginas", async () => {
   const rutas = await rutasDeApp();
