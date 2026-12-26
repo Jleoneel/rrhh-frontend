@@ -37,10 +37,11 @@ export default function App() {
       {/* RUTA PÚBLICA */}
       <Route path="/login" element={<Login />} />
 
+      {/* Quién abre cada página: shared/auth/accesoRutas.js */}
       {/* RUTAS FIRMANTES — Personal UATH */}
       <Route
         element={
-          <ProtectedRoute soloFirmante>
+          <ProtectedRoute>
             <MainLayout />
           </ProtectedRoute>
         }
@@ -71,7 +72,7 @@ export default function App() {
       {/* RUTAS SERVIDORES */}
       <Route
         element={
-          <ProtectedRoute soloServidor>
+          <ProtectedRoute>
             <MainLayout />
           </ProtectedRoute>
         }

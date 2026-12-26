@@ -26,10 +26,10 @@ import {
 } from "lucide-react";
 import LogoutButton from "./logoutButton";
 import { useAuth } from "../../../features/auth/AuthContext";
-import { verCronogramaVacaciones } from "./menuAlcance";
+import { puedeVerRuta } from "../../../shared/auth/accesoRutas";
 import { useNotificacionesCtx } from "../../../features/notificaciones/context/NotificacionesContext";
 import { useState, useEffect } from "react";
-import { esAsistenteUath, esGerente as tieneCargoGerente, esJefeArea as tieneCargoJefeArea, esResponsableUath } from "../../../shared/auth/roles";
+import { esGerente as tieneCargoGerente, esJefeArea as tieneCargoJefeArea } from "../../../shared/auth/roles";
 
 // Qué categoría de notificación corresponde a cada ruta del menú — mismas
 // categorías que ya usa useNotificaciones() (FIRMA, RECEPCION, PERMISO,
@@ -96,23 +96,12 @@ export default function Sidebar() {
     submenu?.some((sub) => location.pathname === sub.path);
 
   const tipoUsuario = Firmante?.tipo_usuario || "FIRMANTE";
-  const esAdmin = Firmante?.es_admin === true;
-  const es_jefe = Firmante?.es_jefe || false;
   const esJefeArea = tieneCargoJefeArea(Firmante);
   const esGerente = tieneCargoGerente(Firmante);
-  const esResponsableUATH = esResponsableUath(Firmante);
-  const esAsistenteUATH = esAsistenteUath(Firmante);
-  // Mismos cargos que admite el backend (requireAdministracionUath).
-  const administraUath = esAdmin || esResponsableUATH;
-  const verCronograma = verCronogramaVacaciones({
-    esAdmin,
-    esJefe: es_jefe === true,
-    esGerente,
-    esAsistenteUATH,
-    esResponsableUATH,
-  });
 
-  const menuItems =
+  // Todas las opciones de cada portal; más abajo se quitan las que la persona
+  // no puede abrir (accesoRutas.js, la misma regla que protege las rutas).
+  const opciones =
     tipoUsuario === "SERVIDOR"
       ? [
           {
@@ -174,19 +163,17 @@ export default function Sidebar() {
                   path: "/permisos/mis-vacaciones",
                   icon: <Calendar size={16} />,
                 },
-                // No todo "JEFE DE AREA" está asignado como jefe_id/jefe_superior_id
-                // de una unidad todavía — es_jefe lo confirma caso por caso
-                // (menuAlcance.js, mismo criterio que el backend).
-                ...(verCronograma
-                  ? [
-                      {
-                        title: "Cronograma de Vacaciones",
-                        path: "/permisos/cronograma-vacaciones",
-                        icon: <Calendar size={16} />,
-                      },
-                    ]
-                  : []),
+                {
+                  title: "Cronograma de Vacaciones",
+                  path: "/permisos/cronograma-vacaciones",
+                  icon: <Calendar size={16} />,
+                },
               ],
+            },
+            {
+              title: "Lista de Acciones",
+              path: "/acciones",
+              icon: <FileText size={20} />,
             },
             {
               title: "Mis Acciones de Personal",
@@ -258,16 +245,11 @@ export default function Sidebar() {
                     path: "/permisos/mis-vacaciones",
                     icon: <Calendar size={16} />,
                   },
-                  // 01B.4A: el Gerente lee el cronograma de todas las unidades.
-                  ...(verCronograma
-                    ? [
-                        {
-                          title: "Cronograma de Vacaciones",
-                          path: "/permisos/cronograma-vacaciones",
-                          icon: <Calendar size={16} />,
-                        },
-                      ]
-                    : []),
+                  {
+                    title: "Cronograma de Vacaciones",
+                    path: "/permisos/cronograma-vacaciones",
+                    icon: <Calendar size={16} />,
+                  },
                 ],
               },
               {
@@ -308,50 +290,37 @@ export default function Sidebar() {
                 title: "Permisos",
                 icon: <GitBranch size={20} />,
                 submenu: [
-                  // Gestión solo para UATH y Admin
-                  ...(esAsistenteUATH || esResponsableUATH || esAdmin
-                    ? [
-                        {
-                          title: "Gestión Permisos",
-                          path: "/permisos/gestion",
-                          icon: <Settings size={16} />,
-                        },
-                        {
-                          title: "Jefes por Unidad",
-                          path: "/permisos/jefes",
-                          icon: <Building2 size={16} />,
-                        },
-                        {
-                          title: "Reporte Permisos",
-                          path: "/permisos/reporte",
-                          icon: <BarChart3 size={16} />,
-                        },
-                      ]
-                    : []),
+                  {
+                    title: "Gestión Permisos",
+                    path: "/permisos/gestion",
+                    icon: <Settings size={16} />,
+                  },
+                  {
+                    title: "Jefes por Unidad",
+                    path: "/permisos/jefes",
+                    icon: <Building2 size={16} />,
+                  },
+                  {
+                    title: "Reporte Permisos",
+                    path: "/permisos/reporte",
+                    icon: <BarChart3 size={16} />,
+                  },
                   {
                     title: "Mis Permisos",
                     path: "/permisos/mis-permisos-jefe",
                     icon: <ClipboardList size={16} />,
                   },
-                  // Bandeja permisos para jefes y para el admin
-                  ...(es_jefe || esAdmin
-                    ? [
-                        {
-                          title: "Bandeja de Aprobación",
-                          path: "/permisos/bandeja",
-                          icon: <Bell size={16} />,
-                        },
-                      ]
-                    : []),
+                  {
+                    title: "Bandeja de Aprobación",
+                    path: "/permisos/bandeja",
+                    icon: <Bell size={16} />,
+                  },
                 ],
               },
               {
                 title: "Vacaciones",
                 icon: <Umbrella size={20} />,
                 submenu: [
-                  // Visible para todos los firmantes; el backend acota los
-                  // resultados por cargo, unidades y participación (01B.4A,
-                  // alcance.js; ver vac-bandeja.routes.js)
                   {
                     title: "Reporte Vacaciones",
                     path: "/permisos/reporte-vacaciones",
@@ -362,29 +331,16 @@ export default function Sidebar() {
                     path: "/permisos/mis-vacaciones",
                     icon: <Calendar size={16} />,
                   },
-                  // Bandeja vacaciones solo Responsable UATH y Admin
-                  ...(esResponsableUATH || esAdmin
-                    ? [
-                        {
-                          title: "Bandeja Vacaciones",
-                          path: "/permisos/bandeja-vacaciones",
-                          icon: <Umbrella size={16} />,
-                        },
-                      ]
-                    : []),
-                  // Cronograma para jefes, UATH (asistente/analista),
-                  // Responsable UATH, Gerente y el admin — mismo criterio que
-                  // el backend (lecturaGlobal en cronogramaVacaciones.routes.js;
-                  // menuAlcance.js).
-                  ...(verCronograma
-                    ? [
-                        {
-                          title: "Cronograma de Vacaciones",
-                          path: "/permisos/cronograma-vacaciones",
-                          icon: <Calendar size={16} />,
-                        },
-                      ]
-                    : []),
+                  {
+                    title: "Bandeja Vacaciones",
+                    path: "/permisos/bandeja-vacaciones",
+                    icon: <Umbrella size={16} />,
+                  },
+                  {
+                    title: "Cronograma de Vacaciones",
+                    path: "/permisos/cronograma-vacaciones",
+                    icon: <Calendar size={16} />,
+                  },
                 ],
               },
               // Biométricos: mismo criterio de acceso que el backend
@@ -433,45 +389,36 @@ export default function Sidebar() {
                 title: "Configuración",
                 icon: <Settings size={20} />,
                 submenu: [
-                  ...(administraUath
-                    ? [
-                        {
-                          title: "Adjuntar Distributivo",
-                          path: "/AdjuntarDistributivo",
-                          icon: <FileSpreadsheet size={16} />,
-                        },
-                      ]
-                    : []),
+                  {
+                    title: "Adjuntar Distributivo",
+                    path: "/AdjuntarDistributivo",
+                    icon: <FileSpreadsheet size={16} />,
+                  },
                   {
                     title: "Mi Certificado",
                     path: "/permisos/mi-certificado",
                     icon: <ShieldCheck size={16} />,
                   },
-                  ...(administraUath
-                    ? [
-                        {
-                          title: "Usuarios UATH",
-                          path: "/GestionUsuarios",
-                          icon: <UserCog size={16} />,
-                        },
-                      ]
-                    : []),
+                  {
+                    title: "Usuarios UATH",
+                    path: "/GestionUsuarios",
+                    icon: <UserCog size={16} />,
+                  },
                 ],
               },
             ];
 
-  // Auditoría: exclusivo del rol Administrador del Sistema, sin importar
-  // en cuál de las 4 variantes de menú de arriba haya caído (servidor,
-  // jefe de área, gerente, o el resto) — se agrega una sola vez acá para
-  // no duplicar la entrada en cada rama. Se inserta ANTES de
-  // "Configuración" (el último ítem en las 4 variantes), no al final.
-  if (esAdmin) {
-    menuItems.splice(menuItems.length - 1, 0, {
-      title: "Auditoría",
-      path: "/auditoria",
-      icon: <History size={20} />,
-    });
-  }
+  // Auditoría va en cualquiera de los portales, antes de «Configuración» (el
+  // último ítem); solo queda para quien la puede abrir.
+  opciones.splice(opciones.length - 1, 0, {
+    title: "Auditoría",
+    path: "/auditoria",
+    icon: <History size={20} />,
+  });
+
+  const menuItems = opciones
+    .map((o) => (o.submenu ? { ...o, submenu: o.submenu.filter((x) => puedeVerRuta(Firmante, x.path)) } : o))
+    .filter((o) => (o.submenu ? o.submenu.length > 0 : puedeVerRuta(Firmante, o.path)));
 
   return (
     <aside

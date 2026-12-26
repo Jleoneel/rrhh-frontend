@@ -17,7 +17,7 @@ import {
 } from "lucide-react";
 import Swal from "sweetalert2";
 import { consumirMotivo } from "../../../shared/api/sesion";
-import { esJefeArea } from "../../../shared/auth/roles";
+import { rutaInicial } from "../../../shared/auth/accesoRutas";
 
 const Login = () => {
   const { login } = useAuth();
@@ -61,15 +61,7 @@ const Login = () => {
       const res = await api.post("/auth/login", { cedula, password });
       login(res.data.token, res.data.firmante);
       // ← Redirigir según tipo de usuario
-      const tipoUsuario = res.data.firmante?.tipo_usuario;
-
-      if (tipoUsuario === "SERVIDOR") {
-        navigate("/servidor/permisos", { replace: true });
-      } else if (esJefeArea(res.data.firmante)) {
-        navigate("/permisos/bandeja", { replace: true });
-      } else {
-        navigate("/dashboard", { replace: true });
-      }
+      navigate(rutaInicial(res.data.firmante), { replace: true });
       Swal.fire({
         toast: true,
         title: "Sesión iniciada, bienvenido!",
