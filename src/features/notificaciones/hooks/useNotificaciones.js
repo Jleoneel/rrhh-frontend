@@ -5,11 +5,9 @@ import { irAlLogin, cierreVoluntarioEnCurso } from "../../../shared/api/sesion";
 import { crearSuscripcionSse } from "../suscripcionSse";
 import { crearCampana, rutasMarcarTodas } from "../estadoNotificaciones";
 
-const API_BASE =
-  import.meta.env.VITE_API_URL ||
-  (typeof window !== "undefined"
-    ? `${window.location.protocol}//${window.location.hostname}:3001`
-    : "http://localhost:3001");
+// Vacía en producción: mismo origen, a través del proxy, como el resto de las
+// llamadas (N-02).
+const API_BASE = import.meta.env.VITE_API_URL || "";
 
 /**
  * Abre un EventSource ligado a la sesión actual y gestiona su ciclo de vida
