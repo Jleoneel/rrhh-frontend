@@ -24,7 +24,7 @@ export default function MainLayout() {
       <div className="flex h-screen bg-gray-100">
         <Sidebar />
 
-        <div className="flex flex-col flex-1">
+        <div className="flex flex-col flex-1 min-w-0">
           <Header
             title={headerConfig.title}
             showNewAction={headerConfig.showNewAction}
