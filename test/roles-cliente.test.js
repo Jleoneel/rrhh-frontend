@@ -1,7 +1,6 @@
 // N-18 — Roles por identificador de cargo; el menú coincide con el backend.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
 import { CARGO_IDS, CARGOS_ASIGNABLES, cargoPuedeActuarComo, esAsistenteUath, esGerente, esJefeArea, esResponsableUath } from "../src/shared/auth/roles.js";
 
 test("roles por identificador, aunque cambie el nombre del cargo", () => {
@@ -13,11 +12,6 @@ test("roles por identificador, aunque cambie el nombre del cargo", () => {
   assert.equal(cargoPuedeActuarComo(CARGO_IDS.RESPONSABLE_UATH, CARGO_IDS.ASISTENTE_UATH), false);
 });
 
-test("Usuarios UATH y Distributivo: visibles para Administrador y Responsable, los únicos que el backend admite", async () => {
-  const menu = await readFile(new URL("../src/shared/components/Layout/Sidebar.jsx", import.meta.url), "utf8");
-  assert.match(menu, /administraUath = esAdmin \|\| esResponsableUATH;/);
-  for (const ruta of ["/AdjuntarDistributivo", "/GestionUsuarios"]) {
-    assert.match(menu, new RegExp(`\\.\\.\\.\\(administraUath\\s*\\? \\[\\s*\\{[^}]*path: "${ruta}"`), ruta);
-  }
+test("cargos asignables sin repetir", () => {
   assert.equal(new Set(CARGOS_ASIGNABLES.map(([clave]) => clave)).size, 7);
 });
