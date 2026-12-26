@@ -21,7 +21,9 @@ export function crearSuscripcionSse({
   comprobarSesion, // () => Promise (rechaza con error.response.status si falla)
   alFinDeSesion, // (motivo) => void
   cierreVoluntario = () => false,
-  temporizador = { poner: setTimeout, quitar: clearTimeout },
+  // Envueltos: el navegador exige que setTimeout se invoque sobre window;
+  // llamarlo como método de este objeto lanza «Illegal invocation» (N-01).
+  temporizador = { poner: (f, ms) => setTimeout(f, ms), quitar: (t) => clearTimeout(t) },
   esperaInicial = ESPERA_INICIAL_MS,
   esperaMaxima = ESPERA_MAXIMA_MS,
   alError = () => {},

@@ -225,6 +225,40 @@ describe("suscripción SSE: reconexión con espera creciente", () => {
     assert.equal(e.fuentes.length, 2, "reconectado");
   });
 
+  test("N-01: con los temporizadores del navegador (exigen this = window) el reintento se programa y reconecta", async () => {
+    const original = { poner: globalThis.setTimeout, quitar: globalThis.clearTimeout };
+    const estricto = (f) =>
+      function (...args) {
+        if (this !== undefined && this !== globalThis) throw new TypeError("Illegal invocation");
+        return f(...args);
+      };
+    globalThis.setTimeout = estricto(original.poner);
+    globalThis.clearTimeout = estricto(original.quitar);
+    try {
+      const fuentes = [];
+      class Fuente {
+        constructor() { fuentes.push(this); }
+        addEventListener() {}
+        close() {}
+      }
+      const cancelar = crearSuscripcionSse({
+        url: () => "http://sse.invalid/stream",
+        EventSourceImpl: Fuente,
+        alRecibir: () => {},
+        comprobarSesion: async () => {},
+        alFinDeSesion: () => {},
+        esperaInicial: 1,
+      });
+      fuentes[0].onerror();
+      await new Promise((r) => original.poner(r, 30));
+      assert.equal(fuentes.length, 2, "reconectado");
+      cancelar();
+    } finally {
+      globalThis.setTimeout = original.poner;
+      globalThis.clearTimeout = original.quitar;
+    }
+  });
+
   test("espera creciente hasta el máximo mientras el servicio no está disponible (red o 503); al abrir vuelve a la inicial", async () => {
     let falla = true;
     const e = entorno({
