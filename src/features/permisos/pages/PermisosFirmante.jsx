@@ -22,6 +22,11 @@ import { horasADias } from "../../../shared/utils/horasADias";
 import { superaSaldo } from "../../../shared/utils/permisoConSaldo";
 import { calcularHorasPermiso } from "../../../shared/utils/calcularHorasPermiso";
 
+// Tipos que el servidor rechaza sin documento (TIPOS_PERMISO_CON_EVIDENCIA en
+// rrhh-backend/src/shared/utils/evidenciaUpload.js)
+const requiereEvidencia = (tipo) =>
+  ["Enfermedad", "Calamidad Doméstica"].includes(tipo);
+
 // Debe coincidir con TAMANO_MAXIMO_EVIDENCIA en
 // rrhh-backend/src/shared/utils/evidenciaUpload.js
 const TAMANO_MAXIMO_EVIDENCIA = 8 * 1024 * 1024; // 8 MB
@@ -171,6 +176,19 @@ export default function PermisosFirmante() {
         icon: "warning",
         title: "Motivo requerido",
         text: "Para Calamidad Doméstica debes especificar el motivo",
+        timer: 2500,
+        showConfirmButton: false,
+        position: "top-end",
+      });
+      return;
+    }
+
+    if (requiereEvidencia(tipoSeleccionado) && !form.archivo_evidencia) {
+      Swal.fire({
+        toast: true,
+        icon: "warning",
+        title: "Documento requerido",
+        text: `Adjunte el documento de evidencia: es obligatorio para ${tipoSeleccionado}`,
         timer: 2500,
         showConfirmButton: false,
         position: "top-end",
@@ -743,7 +761,7 @@ export default function PermisosFirmante() {
                 </div>
 
                 {/* Adjuntar evidencia - Calamidad Doméstica o Enfermedad */}
-                {["Calamidad Doméstica", "Enfermedad"].includes(
+                {requiereEvidencia(
                   tipos.find((t) => t.id == form.permiso_tipo_id)?.nombre,
                 ) && (
                   <div className="space-y-2">
@@ -814,7 +832,11 @@ export default function PermisosFirmante() {
                   onClick={handleSubmit}
                   disabled={
                     submitting ||
-                    sinSaldoSuficiente
+                    sinSaldoSuficiente ||
+                    (requiereEvidencia(
+                      tipos.find((t) => t.id == form.permiso_tipo_id)?.nombre,
+                    ) &&
+                      !form.archivo_evidencia)
                   }
                   className="flex-1 px-4 py-3 bg-linear-to-r from-blue-600 to-blue-700 text-white rounded-xl font-medium transition-all shadow-lg hover:shadow-xl disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
                 >
