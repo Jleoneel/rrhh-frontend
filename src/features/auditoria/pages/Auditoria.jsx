@@ -9,48 +9,56 @@ import {
   Wallet,
   Umbrella,
   ClipboardCheck,
+  FileText,
   X,
 } from "lucide-react";
 import { getAuditoria } from "../hooks/auditoria.service";
 import StatCard from "../../../shared/components/ui/StatCard";
 import PageNumbers from "../../../shared/components/ui/PageNumbers";
 
-const ACCION_LABEL = {
-  SALDO_ASIGNADO: "Saldo asignado",
-  SALDO_CORREGIDO: "Saldo corregido",
-  VACACION_APROBADA_JEFE: "Vacación aprobada (jefe inmediato)",
-  VACACION_APROBADA_SUPERIOR: "Vacación aprobada (jefe superior)",
-  VACACION_APROBADA_UATH: "Vacación certificada (UATH)",
-  VACACION_NEGADA: "Vacación negada",
-  PERMISO_APROBADO: "Permiso aprobado",
-  PERMISO_RECHAZADO: "Permiso rechazado",
+// Acciones por grupo: [valor, etiqueta, color de la insignia]. Los grupos y
+// valores son los del backend (shared/constants/auditoria.js).
+const OK = "bg-green-100 text-green-700";
+const INFO = "bg-blue-100 text-blue-700";
+const CAMBIO = "bg-amber-100 text-amber-700";
+const BAJA = "bg-red-100 text-red-700";
+const GRUPOS = {
+  SALDOS: ["Saldos", [
+    ["SALDO_ASIGNADO", "Saldo asignado", INFO],
+    ["SALDO_CORREGIDO", "Saldo corregido", CAMBIO],
+  ]],
+  VACACIONES: ["Vacaciones", [
+    ["VACACION_APROBADA_JEFE", "Vacación aprobada (jefe inmediato)", OK],
+    ["VACACION_APROBADA_SUPERIOR", "Vacación aprobada (jefe superior)", OK],
+    ["VACACION_APROBADA_UATH", "Vacación certificada (UATH)", OK],
+    ["VACACION_NEGADA", "Vacación negada", BAJA],
+    ["VACACION_CANCELADA", "Vacación cancelada", BAJA],
+    ["CRONOGRAMA_ELIMINADO", "Bloque de cronograma eliminado", BAJA],
+  ]],
+  PERMISOS: ["Permisos", [
+    ["PERMISO_APROBADO", "Permiso aprobado", OK],
+    ["PERMISO_RECHAZADO", "Permiso rechazado", BAJA],
+    ["PERMISO_CANCELADO", "Permiso cancelado", BAJA],
+  ]],
+  ACCIONES: ["Acciones de Personal", [
+    ["ACCION_CREADA", "Acción creada", INFO],
+    ["ACCION_EDITADA", "Acción editada", CAMBIO],
+    ["ACCION_FIRMADA", "Acción firmada", OK],
+    ["ACCION_RECEPCION_FIRMADA", "Recepción firmada", OK],
+    ["ACCION_INSUBSISTENTE", "Acción insubsistente", BAJA],
+    ["ACCION_ELIMINADA", "Acción eliminada", BAJA],
+    ["ACCION_ANEXO_AGREGADO", "Anexo agregado", INFO],
+    ["ACCION_ANEXO_ELIMINADO", "Anexo eliminado", BAJA],
+    ["NUMERACION_CONFIGURADA", "Numeración configurada", CAMBIO],
+  ]],
+  CREDENCIALES: ["Credenciales", [
+    ["CREDENCIAL_TEMPORAL_EMITIDA", "Credencial temporal emitida", CAMBIO],
+    ["CERTIFICADO_REGISTRADO", "Certificado de firma registrado", INFO],
+  ]],
 };
-
-const ACCION_BADGE = {
-  SALDO_ASIGNADO: "bg-blue-100 text-blue-700",
-  SALDO_CORREGIDO: "bg-amber-100 text-amber-700",
-  VACACION_APROBADA_JEFE: "bg-green-100 text-green-700",
-  VACACION_APROBADA_SUPERIOR: "bg-green-100 text-green-700",
-  VACACION_APROBADA_UATH: "bg-green-100 text-green-700",
-  VACACION_NEGADA: "bg-red-100 text-red-700",
-  PERMISO_APROBADO: "bg-green-100 text-green-700",
-  PERMISO_RECHAZADO: "bg-red-100 text-red-700",
-};
-
-const GRUPO_ACCIONES = [
-  { label: "Todas las acciones", value: "" },
-  { label: "— Saldos —", value: "", disabled: true },
-  { label: ACCION_LABEL.SALDO_ASIGNADO, value: "SALDO_ASIGNADO" },
-  { label: ACCION_LABEL.SALDO_CORREGIDO, value: "SALDO_CORREGIDO" },
-  { label: "— Vacaciones —", value: "", disabled: true },
-  { label: ACCION_LABEL.VACACION_APROBADA_JEFE, value: "VACACION_APROBADA_JEFE" },
-  { label: ACCION_LABEL.VACACION_APROBADA_SUPERIOR, value: "VACACION_APROBADA_SUPERIOR" },
-  { label: ACCION_LABEL.VACACION_APROBADA_UATH, value: "VACACION_APROBADA_UATH" },
-  { label: ACCION_LABEL.VACACION_NEGADA, value: "VACACION_NEGADA" },
-  { label: "— Permisos —", value: "", disabled: true },
-  { label: ACCION_LABEL.PERMISO_APROBADO, value: "PERMISO_APROBADO" },
-  { label: ACCION_LABEL.PERMISO_RECHAZADO, value: "PERMISO_RECHAZADO" },
-];
+const ACCIONES = Object.values(GRUPOS).flatMap(([, acciones]) => acciones);
+const ACCION_LABEL = Object.fromEntries(ACCIONES.map(([v, etiqueta]) => [v, etiqueta]));
+const ACCION_BADGE = Object.fromEntries(ACCIONES.map(([v, , color]) => [v, color]));
 
 function formatFechaHora(iso) {
   const d = new Date(iso);
@@ -132,15 +140,8 @@ export default function Auditoria() {
 
   const hayFiltros = q || accion || grupo || desde || hasta;
 
-  const totalSaldos =
-    (porAccion.SALDO_ASIGNADO || 0) + (porAccion.SALDO_CORREGIDO || 0);
-  const totalVacaciones =
-    (porAccion.VACACION_APROBADA_JEFE || 0) +
-    (porAccion.VACACION_APROBADA_SUPERIOR || 0) +
-    (porAccion.VACACION_APROBADA_UATH || 0) +
-    (porAccion.VACACION_NEGADA || 0);
-  const totalPermisos =
-    (porAccion.PERMISO_APROBADO || 0) + (porAccion.PERMISO_RECHAZADO || 0);
+  const totalGrupo = (g) =>
+    GRUPOS[g][1].reduce((suma, [valor]) => suma + (porAccion[valor] || 0), 0);
 
   // Los conteos por grupo (saldos/vacaciones/permisos) vienen ya
   // agregados en el servidor (por_accion) sobre el MISMO filtro activo,
@@ -159,13 +160,13 @@ export default function Auditoria() {
                 Auditoría del Sistema
               </h1>
               <p className="text-gray-500 mt-1">
-                Registro de acciones sensibles: saldos, vacaciones y permisos
+                Registro de acciones sensibles: saldos, vacaciones, permisos, acciones de personal y credenciales
               </p>
             </div>
           </div>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-6">
+        <div className="grid grid-cols-1 md:grid-cols-5 gap-4 mb-6">
           <StatCard
             label="Registros (filtro actual)"
             value={total}
@@ -175,24 +176,31 @@ export default function Auditoria() {
           />
           <StatCard
             label="Saldos"
-            value={totalSaldos}
+            value={totalGrupo("SALDOS")}
             icon={Wallet}
             color="blue"
             onClick={() => filtrarPorGrupo("SALDOS")}
           />
           <StatCard
             label="Vacaciones"
-            value={totalVacaciones}
+            value={totalGrupo("VACACIONES")}
             icon={Umbrella}
             color="green"
             onClick={() => filtrarPorGrupo("VACACIONES")}
           />
           <StatCard
             label="Permisos"
-            value={totalPermisos}
+            value={totalGrupo("PERMISOS")}
             onClick={() => filtrarPorGrupo("PERMISOS")}
             icon={ClipboardCheck}
             color="amber"
+          />
+          <StatCard
+            label="Acciones de Personal"
+            value={totalGrupo("ACCIONES")}
+            onClick={() => filtrarPorGrupo("ACCIONES")}
+            icon={FileText}
+            color="purple"
           />
         </div>
 
@@ -220,10 +228,15 @@ export default function Auditoria() {
             }}
             className="border-2 border-gray-200 rounded-xl px-4 py-3 bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
           >
-            {GRUPO_ACCIONES.map((g, i) => (
-              <option key={i} value={g.value} disabled={g.disabled}>
-                {g.label}
-              </option>
+            <option value="">Todas las acciones</option>
+            {Object.entries(GRUPOS).map(([g, [nombre, acciones]]) => (
+              <optgroup key={g} label={nombre}>
+                {acciones.map(([valor, etiqueta]) => (
+                  <option key={valor} value={valor}>
+                    {etiqueta}
+                  </option>
+                ))}
+              </optgroup>
             ))}
           </select>
           <div className="flex items-center gap-2">
