@@ -16,6 +16,12 @@ import {
   Bell,
   GitBranch,
   ShieldCheck,
+  Fingerprint,
+  CalendarCheck,
+  ListChecks,
+  Link2,
+  Cpu,
+  Clock,
   History,
 } from "lucide-react";
 import LogoutButton from "./logoutButton";
@@ -381,6 +387,48 @@ export default function Sidebar() {
                     : []),
                 ],
               },
+              // Biométricos: mismo criterio de acceso que el backend
+              // (requireAccesoBiometricos en biometricos.routes.js).
+              ...(esAsistenteUATH || esResponsableUATH || esAdmin
+                ? [
+                    {
+                      title: "Biométricos",
+                      icon: <Fingerprint size={20} />,
+                      submenu: [
+                        {
+                          title: "Panel",
+                          path: "/biometricos/panel",
+                          icon: <LayoutDashboard size={16} />,
+                        },
+                        {
+                          title: "Asistencia diaria",
+                          path: "/biometricos/asistencia",
+                          icon: <CalendarCheck size={16} />,
+                        },
+                        {
+                          title: "Marcaciones",
+                          path: "/biometricos/marcaciones",
+                          icon: <ListChecks size={16} />,
+                        },
+                        {
+                          title: "Mapeo de IDs",
+                          path: "/biometricos/mapeo",
+                          icon: <Link2 size={16} />,
+                        },
+                        {
+                          title: "Dispositivos",
+                          path: "/biometricos/dispositivos",
+                          icon: <Cpu size={16} />,
+                        },
+                        {
+                          title: "Horario temporal",
+                          path: "/biometricos/horario",
+                          icon: <Clock size={16} />,
+                        },
+                      ],
+                    },
+                  ]
+                : []),
               {
                 title: "Configuración",
                 icon: <Settings size={20} />,
