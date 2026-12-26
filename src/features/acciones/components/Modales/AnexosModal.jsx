@@ -15,6 +15,7 @@ import {
   Loader2,
   Paperclip,
 } from "lucide-react";
+import { descargarArchivo } from "../../../../shared/api/archivos";
 import Swal from "sweetalert2";
 
 const API = `${import.meta.env.VITE_API_URL || ""}/api`;
@@ -281,16 +282,11 @@ export default function AnexosModal({ open, onClose, accion, maxFiles = 5 }) {
     }
   };
 
-  const onDownload = (anexoId) => {
-    // window.open es una navegación simple — no envía el header
-    // Authorization, así que el token va por query string (mismo
-    // respaldo que ya usa requireAuth para los streams SSE).
-    const token = localStorage.getItem("token");
-    window.open(
-      `${import.meta.env.VITE_API_URL || ""}/api/acciones/${accionId}/anexos/${anexoId}/descargar?token=${token}`,
-      "_blank",
+  const onDownload = (anexoId) =>
+    descargarArchivo(
+      `/api/acciones/${accionId}/anexos/${anexoId}/descargar`,
+      anexos.find((a) => a.id === anexoId)?.nombre_original || "anexo",
     );
-  };
 
   if (!open) return null;
 

@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import api from "../../../shared/api/axios";
 import { useAuth } from "../../auth/AuthContext";
+import { FlujoEventos } from "../../../shared/api/flujoEventos";
 import { irAlLogin, cierreVoluntarioEnCurso } from "../../../shared/api/sesion";
 import { crearSuscripcionSse } from "../suscripcionSse";
 import { crearCampana, rutasMarcarTodas } from "../estadoNotificaciones";
@@ -10,16 +11,15 @@ import { crearCampana, rutasMarcarTodas } from "../estadoNotificaciones";
 const API_BASE = import.meta.env.VITE_API_URL || "";
 
 /**
- * Abre un EventSource ligado a la sesión actual y gestiona su ciclo de vida
+ * Abre un flujo de avisos ligado a la sesión actual y gestiona su ciclo de vida
  * (lógica en suscripcionSse.js). Devuelve la función de limpieza (useEffect).
  */
 function suscribirSse(ruta, alRecibir) {
   return crearSuscripcionSse({
     url: () => {
-      const token = localStorage.getItem("token");
-      return token ? `${API_BASE}/api${ruta}?token=${encodeURIComponent(token)}` : null;
+      return localStorage.getItem("token") ? `${API_BASE}/api${ruta}` : null;
     },
-    EventSourceImpl: window.EventSource,
+    crearFuente: (url) => new FlujoEventos(url, { token: localStorage.getItem("token") }),
     alRecibir,
     comprobarSesion: () => api.get("/recepcion-notificaciones"),
     alFinDeSesion: irAlLogin,

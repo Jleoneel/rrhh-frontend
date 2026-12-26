@@ -4,6 +4,7 @@ import FirmaDigitalModal from "../../../../shared/components/ui/FirmaDigitalModa
 import api from "../../../../shared/api/axios";
 import EstadoBadge from "../EstadoBadge";
 import useFirmasAccion from "../../hooks/useFirmas";
+import { abrirArchivo } from "../../../../shared/api/archivos";
 import Swal from "sweetalert2";
 import {
   X,
@@ -134,14 +135,7 @@ export default function VerAccionModal({ open, accion, onClose, onChanged }) {
     cargarAnexos();
   }, [open, accionId]);
 
-  const handleDownloadFirmado = (archivo_path) => {
-    if (!archivo_path) return;
-    const apiBase = api.defaults.baseURL?.replace(/\/api\/?$/, "") || "";
-    // window.open no manda el header Authorization — /uploads exige
-    // auth, así que el token va por query string.
-    const token = localStorage.getItem("token");
-    window.open(`${apiBase}${archivo_path}?token=${token}`, "_blank");
-  };
+  const handleDownloadFirmado = (archivo_path) => abrirArchivo(archivo_path);
 
   const handleFirmarDigital = async () => {
     if (!passwordToken.trim()) return;

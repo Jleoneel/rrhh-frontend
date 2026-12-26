@@ -1,5 +1,5 @@
 // 01B.3 — Ciclo de vida de una suscripción SSE ligada a la sesión (T6).
-// Lógica pura con dependencias inyectadas (EventSource, temporizadores,
+// Lógica pura con dependencias inyectadas (fuente de eventos, temporizadores,
 // comprobación REST) para probarla de forma aislada.
 //
 // - sesion-revocada / sesion-expirada → fin de sesión con su motivo (salvo
@@ -16,7 +16,7 @@ export const ESPERA_MAXIMA_MS = 60000;
 
 export function crearSuscripcionSse({
   url, // () => string | null (null: sin sesión local → no conectar)
-  EventSourceImpl,
+  crearFuente, // (url) => fuente con la interfaz de EventSource
   alRecibir,
   comprobarSesion, // () => Promise (rechaza con error.response.status si falla)
   alFinDeSesion, // (motivo) => void
@@ -74,7 +74,7 @@ export function crearSuscripcionSse({
     if (!activo) return;
     const destino = url();
     if (!destino) return;
-    es = new EventSourceImpl(destino);
+    es = crearFuente(destino);
     es.onopen = () => {
       espera = esperaInicial;
     };

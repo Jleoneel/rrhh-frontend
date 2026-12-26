@@ -184,7 +184,7 @@ describe("suscripción SSE: reconexión con espera creciente", () => {
     let token = "tok-ficticio";
     const cancelar = crearSuscripcionSse({
       url: () => (token ? `http://sse.invalid/stream?token=${token}` : null),
-      EventSourceImpl: FuenteFicticia,
+      crearFuente: (url) => new FuenteFicticia(url),
       alRecibir: () => {},
       comprobarSesion: async () => {
         comprobaciones++;
@@ -243,7 +243,7 @@ describe("suscripción SSE: reconexión con espera creciente", () => {
       }
       const cancelar = crearSuscripcionSse({
         url: () => "http://sse.invalid/stream",
-        EventSourceImpl: Fuente,
+        crearFuente: () => new Fuente(),
         alRecibir: () => {},
         comprobarSesion: async () => {},
         alFinDeSesion: () => {},

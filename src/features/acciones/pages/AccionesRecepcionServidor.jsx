@@ -10,6 +10,7 @@ import {
   CheckCircle2,
   Clock,
 } from "lucide-react";
+import { abrirArchivo } from "../../../shared/api/archivos";
 import Swal from "sweetalert2";
 import api from "../../../shared/api/axios";
 
@@ -62,14 +63,7 @@ export default function AccionesRecepcionServidor() {
     cargarDatos();
   }, []);
 
-  const handleDownload = (archivoPath) => {
-    if (!archivoPath) return;
-    const apiBase = api.defaults.baseURL?.replace(/\/api\/?$/, "") || "";
-    // window.open no manda el header Authorization — /uploads exige
-    // auth, así que el token va por query string.
-    const token = localStorage.getItem("token");
-    window.open(`${apiBase}${archivoPath}?token=${token}`, "_blank");
-  };
+  const handleDownload = (archivoPath) => abrirArchivo(archivoPath);
 
   const abrirModalFirma = (item) => {
     setAccionSeleccionada(item);
