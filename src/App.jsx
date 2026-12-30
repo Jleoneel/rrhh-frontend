@@ -23,7 +23,6 @@ const VacacionesFirmante = lazy(() => import("./features/permisos/pages/vacacion
 const MiCertificado = lazy(() => import("./features/permisos/pages/MiCertificado"));
 const CronogramaVacaciones = lazy(() => import("./features/permisos/pages/CronogramaVacaciones"));
 const AccionesRecepcionServidor = lazy(() => import("./features/acciones/pages/AccionesRecepcionServidor"));
-const PanelBiometricos = lazy(() => import("./features/biometricos/pages/PanelBiometricos"));
 const AsistenciaDiaria = lazy(() => import("./features/biometricos/pages/AsistenciaDiaria"));
 const Marcaciones = lazy(() => import("./features/biometricos/pages/Marcaciones"));
 const MapeoIds = lazy(() => import("./features/biometricos/pages/MapeoIds"));
@@ -58,8 +57,7 @@ export default function App() {
         <Route path="/permisos/reporte-vacaciones" element={<ReporteVacaciones />} />
         <Route path="/permisos/mis-vacaciones" element={<VacacionesFirmante />} />
         <Route path="/permisos/cronograma-vacaciones" element={<CronogramaVacaciones />} />
-        <Route path="/biometricos" element={<Navigate to="/biometricos/panel" replace />} />
-        <Route path="/biometricos/panel" element={<PanelBiometricos />} />
+        <Route path="/biometricos" element={<Navigate to="/biometricos/asistencia" replace />} />
         <Route path="/biometricos/asistencia" element={<AsistenciaDiaria />} />
         <Route path="/biometricos/marcaciones" element={<Marcaciones />} />
         <Route path="/biometricos/mapeo" element={<MapeoIds />} />

@@ -112,41 +112,23 @@ export default function LogoutButton({ expanded = true }) {
     return (
       <button
         onClick={handleLogout}
-        className="relative p-3 bg-linear-to-br from-red-500/20 to-red-600/10 hover:from-red-500/30 hover:to-red-600/20 text-red-300 hover:text-white rounded-xl transition-all duration-300 hover:scale-105 group"
+        className="p-2.5 text-red-400/80 hover:text-red-300 hover:bg-red-500/10 rounded-lg transition-colors"
         title="Cerrar sesión"
       >
-        <LogOut size={20} />
-        <div className="absolute -top-2 -right-2 w-6 h-6 bg-red-500 rounded-full flex items-center justify-center text-xs font-bold ">
-          !
-        </div>
+        <LogOut size={18} />
       </button>
     );
   }
 
-  // Estilo expandido
+  // Estilo expandido: una fila discreta, igual de sobria que el resto del
+  // menú — el color rojo tenue basta para distinguirla, sin más adornos.
   return (
     <button
       onClick={handleLogout}
-      className="relative w-full flex items-center justify-between p-3 bg-linear-to-r from-red-500/10 via-red-600/5 to-transparent hover:from-red-500/20 hover:via-red-600/10 hover:to-transparent text-red-300 hover:text-white rounded-xl transition-all duration-300 group overflow-hidden"
+      className="w-full flex items-center gap-3 px-3 py-2.5 text-red-400/80 hover:text-red-300 hover:bg-red-500/10 rounded-lg transition-colors"
     >
-      {/* Efecto de fondo animado */}
-      <div className="absolute inset-0 bg-linear-to-r from-transparent via-red-500/5 to-transparent translate-x-[-100%] group-hover:translate-x-[100%] transition-transform duration-1000"></div>
-      
-      <div className="flex items-center gap-3 relative z-10">
-        <div className="p-2 bg-red-500/20 rounded-lg group-hover:bg-red-500/30 transition-colors">
-          <LogOut size={18} className="group-hover:rotate-12 transition-transform" />
-        </div>
-        <div className="text-left">
-          <span className="font-medium block">Cerrar sesión</span>
-          <span className="text-xs text-gray-400 block">Salir del sistema</span>
-        </div>
-      </div>
-      
-      <div className="relative z-10">
-        <div className="px-3 py-1 bg-red-500/20 rounded-full text-xs font-medium group-hover:bg-red-500/30 transition-colors">
-          Salir
-        </div>
-      </div>
+      <LogOut size={17} />
+      <span className="text-sm font-medium">Cerrar sesión</span>
     </button>
   );
 }

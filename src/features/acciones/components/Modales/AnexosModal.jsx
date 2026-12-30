@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import { descargarArchivo } from "../../../../shared/api/archivos";
 import Swal from "sweetalert2";
+import { motion } from "framer-motion"; // eslint-disable-line no-unused-vars
 
 const API = `${import.meta.env.VITE_API_URL || ""}/api`;
 
@@ -292,12 +293,20 @@ export default function AnexosModal({ open, onClose, accion, maxFiles = 5 }) {
 
   return (
     <div className="fixed inset-0 z-50">
-      <div
-        className="absolute inset-0 bg-black/60 backdrop-blur-sm transition-opacity"
+      <motion.div
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+        transition={{ duration: 0.2 }}
+        className="absolute inset-0 bg-black/60 backdrop-blur-sm"
         onClick={onClose}
       />
 
-      <div className="absolute left-1/2 top-1/2 w-[95%] max-w-3xl -translate-x-1/2 -translate-y-1/2">
+      <motion.div
+        initial={{ opacity: 0, scale: 0.95, y: 20 }}
+        animate={{ opacity: 1, scale: 1, y: 0 }}
+        transition={{ duration: 0.25, ease: [0.16, 1, 0.3, 1] }}
+        className="absolute left-1/2 top-1/2 w-[95%] max-w-3xl -translate-x-1/2 -translate-y-1/2"
+      >
         <div className="bg-linear-to-br from-white to-gray-50 rounded-3xl shadow-2xl border border-gray-200 overflow-hidden">
           {/* Header */}
           <div className="px-8 py-6 border-b border-gray-200 bg-linear-to-r from-gray-50 to-white flex items-center justify-between">
@@ -647,7 +656,7 @@ export default function AnexosModal({ open, onClose, accion, maxFiles = 5 }) {
             </div>
           </div>
         </div>
-      </div>
+      </motion.div>
     </div>
   );
 }

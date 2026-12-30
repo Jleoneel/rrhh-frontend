@@ -187,7 +187,7 @@ describe("01B.4C — sesión restringida en el cliente (D-08, N-05)", () => {
     const notif = await leer("src/features/notificaciones/hooks/useNotificaciones.js");
     assert.match(notif, /const activo = !!user && user\.debe_cambiar_password !== true;/);
     const sse = [...notif.matchAll(/useEffect\(\(\) => \{\n\s+if \(([^)]*)\) return;\n\s+return suscribirSse/g)].map((m) => m[1]);
-    assert.equal(sse.length, 4, "cuatro SSE");
+    assert.equal(sse.length, 1, "una sola conexión SSE (antes 4: ver estadoNotificaciones.js)");
     for (const condicion of sse) assert.match(condicion, /^!activo( \|\||$)/, condicion);
     assert.match(notif, /useEffect\(\(\) => \{\n\s+if \(!activo\) return;\n\n\s+\/\/ Peticiones de la carga/);
   });

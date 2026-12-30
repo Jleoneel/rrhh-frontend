@@ -23,7 +23,7 @@ const PROPIAS = ["/permisos/mis-permisos-jefe", "/permisos/mis-vacaciones", "/se
 const GESTION = ["/permisos/gestion", "/permisos/jefes", "/permisos/reporte"];
 const BANDEJAS = ["/permisos/bandeja", "/permisos/bandeja-vacaciones"];
 const CRONO = "/permisos/cronograma-vacaciones";
-const BIOMETRICOS = ["panel", "asistencia", "marcaciones", "mapeo", "dispositivos", "horario"].map((r) => `/biometricos/${r}`);
+const BIOMETRICOS = ["asistencia", "marcaciones", "mapeo", "dispositivos"].map((r) => `/biometricos/${r}`);
 const PANEL = ["/dashboard", "/acciones"];
 const ESPERADO = {
   servidor: ["/servidor/permisos", "/servidor/vacaciones", "/servidor/acciones", "/permisos/mi-certificado"],

@@ -21,7 +21,6 @@ import {
   ListChecks,
   Link2,
   Cpu,
-  Clock,
   History,
 } from "lucide-react";
 import LogoutButton from "./logoutButton";
@@ -350,11 +349,6 @@ export default function Sidebar() {
                 icon: <Fingerprint size={20} />,
                 submenu: [
                   {
-                    title: "Panel",
-                    path: "/biometricos/panel",
-                    icon: <LayoutDashboard size={16} />,
-                  },
-                  {
                     title: "Asistencia diaria",
                     path: "/biometricos/asistencia",
                     icon: <CalendarCheck size={16} />,
@@ -373,11 +367,6 @@ export default function Sidebar() {
                     title: "Dispositivos",
                     path: "/biometricos/dispositivos",
                     icon: <Cpu size={16} />,
-                  },
-                  {
-                    title: "Horario temporal",
-                    path: "/biometricos/horario",
-                    icon: <Clock size={16} />,
                   },
                 ],
               },
@@ -416,26 +405,33 @@ export default function Sidebar() {
     .map((o) => (o.submenu ? { ...o, submenu: o.submenu.filter((x) => puedeVerRuta(Firmante, x.path)) } : o))
     .filter((o) => (o.submenu ? o.submenu.length > 0 : puedeVerRuta(Firmante, o.path)));
 
+  // Secciones "de sistema" (al final del menú): una línea discreta las
+  // separa de los módulos operativos, sin tocar la estructura de datos.
+  const inicioSeccionSistema = Math.max(0, menuItems.length - 2);
+
   return (
     <aside
-      className={`bg-linear-to-b from-gray-900 to-gray-800 text-white h-screen flex flex-col transition-all duration-300 shadow-xl ${expanded ? "w-64" : "w-20"}`}
+      className={`bg-institucional text-white h-screen flex flex-col transition-all duration-300 shadow-xl ${expanded ? "w-64" : "w-20"}`}
     >
-      {/* Header */}
-      <div className="p-4 border-b border-gray-700/50 flex items-center justify-between">
+      {/* Header institucional */}
+      <div className="p-4 border-b border-white/10 flex items-center justify-between">
         <div
-          className={`flex items-center gap-3 ${!expanded && "justify-center w-full"}`}
+          className={`flex items-center gap-3 min-w-0 ${!expanded && "justify-center w-full"}`}
         >
           <img
             src="/msp2.png"
-            alt="Logo"
-            className={`${expanded ? "w-10 h-10" : "w-8 h-8"} object-contain`}
+            alt="Logo MSP"
+            title="Hospital Verdi Cevallos Balda — Talento Humano"
+            className={`${expanded ? "w-10 h-10" : "w-8 h-8"} object-contain shrink-0`}
           />
           {expanded && (
-            <div className="flex-1">
-              <h1 className="font-bold text-lg tracking-tight">
+            <div className="min-w-0">
+              <h1 className="font-bold text-base tracking-tight truncate">
                 Talento Humano
               </h1>
-              <p className="text-xs text-gray-400">
+              <p className="text-[11px] text-white/50 truncate">
+                Hospital Verdi Cevallos Balda
+                <span className="text-white/30"> · </span>
                 {tipoUsuario === "SERVIDOR"
                   ? "Portal Servidor"
                   : esJefeArea
@@ -449,7 +445,7 @@ export default function Sidebar() {
         </div>
         <button
           onClick={() => setExpanded(!expanded)}
-          className="p-1.5 hover:bg-gray-700/70 rounded-lg transition-all duration-200"
+          className="p-1.5 hover:bg-white/10 rounded-lg transition-colors shrink-0"
         >
           <ChevronLeft
             size={18}
@@ -459,40 +455,42 @@ export default function Sidebar() {
       </div>
 
       {/* Menú */}
-      <nav className="flex-1 p-3 space-y-1 overflow-y-auto">
+      <nav className="flex-1 p-3 space-y-1 overflow-y-auto scrollbar-sidebar">
         {menuItems.map((item, index) => {
+          const separador = expanded && index === inicioSeccionSistema && index > 0;
+
           // Item sin submenu
           if (!item.submenu) {
             const isActive = location.pathname === item.path;
             const count = contarPorRuta(item.path);
             return (
-              <NavLink
-                key={index}
-                to={item.path}
-                className={`flex items-center gap-3 p-3 rounded-xl transition-all duration-200
-                  ${
-                    isActive
-                      ? "bg-linear-to-r from-blue-600 to-blue-700 text-white shadow-lg shadow-blue-500/20"
-                      : "hover:bg-gray-700/70 text-gray-300"
-                  }
-                  ${!expanded && "justify-center"}`}
-              >
-                <span
-                  className={`relative ${isActive ? "text-white" : "text-gray-400"} transition-colors`}
+              <div key={index}>
+                {separador && <div className="my-2 border-t border-white/10" />}
+                <NavLink
+                  to={item.path}
+                  className={`relative flex items-center gap-3 p-3 rounded-lg transition-colors duration-200
+                    ${
+                      isActive
+                        ? "bg-blue-600 text-white"
+                        : "hover:bg-white/5 text-white/70"
+                    }
+                    ${!expanded && "justify-center"}`}
                 >
-                  {item.icon}
-                  {!expanded && count > 0 && (
-                    <span className="absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-red-500 border-2 border-gray-900" />
+                  {isActive && (
+                    <span className="absolute left-0 top-1/2 -translate-y-1/2 h-2/3 w-1 rounded-full bg-white/80" />
                   )}
-                </span>
-                {expanded && (
-                  <span className="text-sm font-medium">{item.title}</span>
-                )}
-                {expanded && <BadgeNotificaciones count={count} />}
-                {expanded && isActive && count === 0 && (
-                  <div className="ml-auto w-1.5 h-8 rounded-full bg-white/50" />
-                )}
-              </NavLink>
+                  <span className="relative shrink-0">
+                    {item.icon}
+                    {!expanded && count > 0 && (
+                      <span className="absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-red-500 border-2 border-institucional" />
+                    )}
+                  </span>
+                  {expanded && (
+                    <span className="text-sm font-medium truncate">{item.title}</span>
+                  )}
+                  {expanded && <BadgeNotificaciones count={count} />}
+                </NavLink>
+              </div>
             );
           }
 
@@ -506,42 +504,41 @@ export default function Sidebar() {
 
           return (
             <div key={index} className="space-y-1">
+              {separador && <div className="my-2 border-t border-white/10" />}
               <button
                 onClick={() => expanded && toggleMenu(item.title)}
-                className={`w-full flex items-center justify-between p-3 rounded-xl transition-all duration-200
+                className={`w-full flex items-center justify-between p-3 rounded-lg transition-colors duration-200
                   ${
                     isGroupActive
-                      ? "bg-gray-700/80 text-white"
-                      : "hover:bg-gray-700/70 text-gray-300"
+                      ? "bg-blue-600/15 text-white"
+                      : "hover:bg-white/5 text-white/70"
                   }
                   ${!expanded && "justify-center"}`}
               >
-                <div className="flex items-center gap-3">
-                  <span
-                    className={`relative ${isGroupActive ? "text-blue-400" : "text-gray-400"}`}
-                  >
+                <div className="flex items-center gap-3 min-w-0">
+                  <span className="relative shrink-0">
                     {item.icon}
                     {!expanded && countGrupo > 0 && (
-                      <span className="absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-red-500 border-2 border-gray-900" />
+                      <span className="absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-red-500 border-2 border-institucional" />
                     )}
                   </span>
                   {expanded && (
-                    <span className="text-sm font-medium">{item.title}</span>
+                    <span className="text-sm font-medium truncate">{item.title}</span>
                   )}
                 </div>
                 {expanded && (
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-2 shrink-0">
                     <BadgeNotificaciones count={countGrupo} className="" />
                     <ChevronDown
                       size={16}
-                      className={`text-gray-400 transition-transform duration-200 ${isOpen ? "rotate-180" : ""}`}
+                      className={`text-white/50 transition-transform duration-200 ${isOpen ? "rotate-180" : ""}`}
                     />
                   </div>
                 )}
               </button>
 
               {expanded && isOpen && (
-                <div className="ml-6 space-y-1 border-l-2 border-gray-700/50 pl-3">
+                <div className="ml-6 space-y-1 border-l-2 border-white/10 pl-3">
                   {item.submenu.map((sub, subIndex) => {
                     const isSubActive = location.pathname === sub.path;
                     const countSub = contarPorRuta(sub.path);
@@ -549,23 +546,22 @@ export default function Sidebar() {
                       <NavLink
                         key={subIndex}
                         to={sub.path}
-                        className={`flex items-center gap-3 py-2.5 px-3 text-sm rounded-lg transition-all duration-200
+                        className={`relative flex items-center gap-3 py-2.5 px-3 text-sm rounded-lg transition-colors duration-200
                           ${
                             isSubActive
-                              ? "bg-blue-600/20 text-blue-300 font-medium"
-                              : "text-gray-400 hover:text-white hover:bg-gray-700/50"
+                              ? "bg-blue-600 text-white font-medium"
+                              : "text-white/60 hover:text-white hover:bg-white/5"
                           }`}
                       >
-                        <span
-                          className={
-                            isSubActive ? "text-blue-400" : "text-gray-500"
-                          }
-                        >
+                        {isSubActive && (
+                          <span className="absolute left-0 top-1/2 -translate-y-1/2 h-2/3 w-1 rounded-full bg-white/80" />
+                        )}
+                        <span className={isSubActive ? "text-white" : "text-white/40"}>
                           {sub.icon || (
-                            <div className="w-1.5 h-1.5 rounded-full bg-gray-500" />
+                            <div className="w-1.5 h-1.5 rounded-full bg-current" />
                           )}
                         </span>
-                        <span className="flex-1">{sub.title}</span>
+                        <span className="flex-1 truncate">{sub.title}</span>
                         <BadgeNotificaciones count={countSub} />
                       </NavLink>
                     );
@@ -578,7 +574,7 @@ export default function Sidebar() {
       </nav>
 
       {/* Footer */}
-      <div className="border-t border-gray-700/50 p-4">
+      <div className="border-t border-white/10 p-3">
         {expanded ? (
           <LogoutButton expanded={true} />
         ) : (

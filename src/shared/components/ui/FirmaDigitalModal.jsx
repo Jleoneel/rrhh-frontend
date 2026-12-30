@@ -1,4 +1,5 @@
 import { ShieldCheck, X, AlertCircle, Loader2 } from "lucide-react";
+import { motion } from "framer-motion"; // eslint-disable-line no-unused-vars
 
 const THEME = {
   blue: {
@@ -43,11 +44,19 @@ export default function FirmaDigitalModal({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center">
-      <div
+      <motion.div
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+        transition={{ duration: 0.2 }}
         className="absolute inset-0 bg-black/60 backdrop-blur-sm"
         onClick={handleClose}
       />
-      <div className="relative bg-white rounded-2xl shadow-2xl w-full max-w-md mx-4 overflow-hidden">
+      <motion.div
+        initial={{ opacity: 0, scale: 0.95, y: 20 }}
+        animate={{ opacity: 1, scale: 1, y: 0 }}
+        transition={{ duration: 0.25, ease: [0.16, 1, 0.3, 1] }}
+        className="relative bg-white rounded-2xl shadow-2xl w-full max-w-md mx-4 overflow-hidden"
+      >
         <div className={`bg-linear-to-r ${theme.header} text-white px-6 py-5`}>
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-3">
@@ -123,7 +132,7 @@ export default function FirmaDigitalModal({
             </button>
           </div>
         </div>
-      </div>
+      </motion.div>
     </div>
   );
 }

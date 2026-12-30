@@ -131,28 +131,17 @@ export function useNotificaciones() {
   // en la campana, que los conserva aunque haya una carga en curso. `campana`
   // es estable (useState), así que no provoca resuscripciones.
 
-  // SSE firmas (solo UATH/Gerente/Responsable)
-  useEffect(() => {
-    if (!activo || !esFirmante || esJefeArea) return;
-    return suscribirSse("/firma-notificaciones/stream", (d) => campana.recibirAviso("FIRMA", d));
-  }, [activo, esFirmante, esJefeArea, campana]);
-
-  // SSE permisos firmante (jefes y UATH)
-  useEffect(() => {
-    if (!activo || !esFirmante) return;
-    return suscribirSse("/permisos/notificaciones/stream-firmante", (d) => campana.recibirAviso("PERMISO", d));
-  }, [activo, esFirmante, campana]);
-
-  // SSE permisos servidor
-  useEffect(() => {
-    if (!activo || !esServidor) return;
-    return suscribirSse("/permisos/notificaciones/stream-servidor", (d) => campana.recibirAviso("PERMISO", d));
-  }, [activo, esServidor, campana]);
-
-  // SSE recepción de Acciones de Personal (cualquier usuario autenticado)
+  // UNA sola conexión SSE por sesión (antes había hasta 3: firma, permisos y
+  // recepción). El navegador limita a 6 conexiones por origen; con 3 streams
+  // persistentes por pestaña, 2 pestañas ya agotaban el cupo y dejaban sin
+  // conexión disponible al resto de peticiones (ej. el Dashboard se quedaba
+  // "Cargando…"). El backend (notificaciones.routes.js) decide por sesión qué
+  // claves le corresponden y etiqueta cada aviso con su `categoria`.
   useEffect(() => {
     if (!activo) return;
-    return suscribirSse("/recepcion-notificaciones/stream", (d) => campana.recibirAviso("RECEPCION", d));
+    return suscribirSse("/notificaciones/stream", (d) => {
+      if (d?.categoria) campana.recibirAviso(d.categoria, d);
+    });
   }, [activo, campana]);
 
   const marcarLeida = async (notif) => {

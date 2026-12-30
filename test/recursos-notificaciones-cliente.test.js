@@ -494,8 +494,12 @@ describe("B-01.1 — useNotificaciones delega en la campana (contrato estático)
     assert.doesNotMatch(codigo, /Promise\.all/, "la carga la gobierna la campana");
     assert.match(codigo, /campana\.cargar\(promesas\)/);
     assert.match(codigo, /return \(\) => campana\.cancelarCarga\(\)/);
-    const suscripciones = codigo.match(/suscribirSse\("[^"]+",[^;]+;/g) || [];
-    assert.equal(suscripciones.length, 4);
+    // UNA sola conexión SSE por sesión (antes 4: así se evita agotar el
+    // límite de 6 conexiones por origen del navegador con varias pestañas);
+    // el backend le pone a cada aviso su categoría y el cliente la reenvía
+    // tal cual a la campana.
+    const suscripciones = codigo.match(/suscribirSse\("[^"]+",[\s\S]+?\}\);/g) || [];
+    assert.equal(suscripciones.length, 1);
     for (const s of suscripciones) assert.match(s, /campana\.recibirAviso\(/, s);
     assert.match(codigo, /campana\.marcarLeida\(notif\)/);
     assert.match(codigo, /campana\.marcarTodasLeidas\(/);

@@ -1,306 +1,437 @@
-import { useEffect, useState, useMemo } from "react";
-import { useOutletContext } from "react-router-dom";
-import dashboardAPI from "../hooks/dashboard";
-import StatCard from "../components/StatCard";
-import GraficoEstado from "../components/GraficoEstado";
+import { useEffect, useState, useMemo, useCallback } from "react";
+import { useOutletContext, Link } from "react-router-dom";
 import {
-  FiAlertCircle,
-  FiCheckCircle,
-  FiClock,
-  FiFileText,
-  FiXCircle,
-  FiTrendingUp,
-  FiTrendingDown,
-} from "react-icons/fi";
+  ResponsiveContainer,
+  BarChart,
+  Bar,
+  XAxis,
+  YAxis,
+  CartesianGrid,
+  Tooltip,
+} from "recharts";
+import {
+  FileText,
+  CheckCircle2,
+  ListTodo,
+  AlertTriangle,
+  Fingerprint,
+  Users,
+  RefreshCw,
+  GitBranch,
+  Umbrella,
+  Hourglass,
+} from "lucide-react";
+import dashboardAPI from "../hooks/dashboard";
+import GraficoEstado from "../components/GraficoEstado";
+import KpiTile from "../components/KpiTile";
+import SeccionDashboard from "../components/SeccionDashboard";
+import Novedades from "../components/Novedades";
+import { useAuth } from "../../auth/AuthContext";
+import { puedeVerRuta } from "../../../shared/auth/accesoRutas";
+import { getPanel } from "../../biometricos/hooks/biometricos.service";
+import {
+  rangoPreset,
+  PRESETS,
+  formatearFecha,
+  COLORES_ASISTENCIA,
+} from "../../biometricos/hooks/biometricos.utils";
+import {
+  ejeProps,
+  tooltipProps,
+  COLOR_GRID,
+} from "../../../shared/charts/estiloGraficos";
 
 export default function Dashboard() {
   const { setHeaderConfig } = useOutletContext();
+  const { user } = useAuth();
+  const puedeVerBiometricos = puedeVerRuta(user, "/biometricos/asistencia");
+  const puedeVerPermisos = puedeVerRuta(user, "/permisos/reporte");
+  const puedeVerVacaciones = puedeVerRuta(user, "/permisos/reporte-vacaciones");
 
   useEffect(() => {
-    setHeaderConfig({
-      title: "Dashboard",
-      showNewAction: false,
-      onNewAction: null,
-    });
+    setHeaderConfig({ title: "Dashboard", showNewAction: false, onNewAction: null });
   }, [setHeaderConfig]);
 
   const [resumen, setResumen] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [previousResumen, setPreviousResumen] = useState(null);
+  const [bio, setBio] = useState(null);
+  const [bioLoading, setBioLoading] = useState(true);
+  const [presetBio, setPresetBio] = useState("mes");
+  const [permisos, setPermisos] = useState(null);
+  const [permisosLoading, setPermisosLoading] = useState(true);
+  const [vacaciones, setVacaciones] = useState(null);
+  const [vacacionesLoading, setVacacionesLoading] = useState(true);
+  const [refrescando, setRefrescando] = useState(false);
 
+  const cargarResumen = useCallback(() => dashboardAPI.getAccionesResumen(), []);
+  const cargarBio = useCallback(
+    () => (puedeVerBiometricos ? getPanel(rangoPreset(presetBio)) : Promise.resolve(null)),
+    [puedeVerBiometricos, presetBio],
+  );
+  const cargarPermisos = useCallback(
+    () => (puedeVerPermisos ? dashboardAPI.getPermisosResumen() : Promise.resolve(null)),
+    [puedeVerPermisos],
+  );
+  const cargarVacaciones = useCallback(
+    () => (puedeVerVacaciones ? dashboardAPI.getVacacionesResumen() : Promise.resolve(null)),
+    [puedeVerVacaciones],
+  );
+
+  // Carga inicial.
   useEffect(() => {
-    const fetchDashboardData = async () => {
-      try {
-        const [resumenData] = await Promise.all([
-          dashboardAPI.getAccionesResumen(),
-        ]);
-        
-        // Guardar datos anteriores para calcular tendencias
-        if (resumen) {
-          setPreviousResumen(resumen);
-        }
-        setResumen(resumenData);
-      } catch (error) {
-        console.error("Error cargando dashboard", error);
-      } finally {
-        setLoading(false);
-      }
+    let cancelado = false;
+    cargarResumen()
+      .then((d) => !cancelado && setResumen(d))
+      .catch((e) => console.error("Error cargando dashboard", e))
+      .finally(() => !cancelado && setLoading(false));
+    return () => {
+      cancelado = true;
     };
-    fetchDashboardData();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Calcular tendencias entre períodos
-  const getTrend = (current, previous) => {
-    if (!previous) return { direction: "neutral", value: 0 };
-    const diff = current - previous;
-    const percent = previous !== 0 ? (diff / previous) * 100 : 0;
-    return {
-      direction: diff > 0 ? "up" : diff < 0 ? "down" : "neutral",
-      value: Math.abs(percent).toFixed(1),
+  // Biométricos: recarga cuando cambia el período elegido.
+  useEffect(() => {
+    if (!puedeVerBiometricos) {
+      setBioLoading(false);
+      return;
+    }
+    let cancelado = false;
+    setBioLoading(true);
+    cargarBio()
+      .then((d) => !cancelado && setBio(d))
+      .catch(() => !cancelado && setBio(null))
+      .finally(() => !cancelado && setBioLoading(false));
+    return () => {
+      cancelado = true;
     };
+  }, [puedeVerBiometricos, cargarBio]);
+
+  // Permisos y Vacaciones: en secuencia, no en paralelo. El navegador abre
+  // como mucho 6 conexiones por origen y este tab ya mantiene 3 streams SSE
+  // de notificaciones; sumar aquí 2 solicitudes más en simultáneo (y hasta 4
+  // contando resumen/biométricos) puede agotarlas y dejar el dashboard
+  // "Cargando…" indefinidamente incluso en una sola pestaña.
+  useEffect(() => {
+    let cancelado = false;
+    (async () => {
+      if (puedeVerPermisos) {
+        setPermisosLoading(true);
+        try {
+          const d = await cargarPermisos();
+          if (!cancelado) setPermisos(d);
+        } catch {
+          if (!cancelado) setPermisos(null);
+        } finally {
+          if (!cancelado) setPermisosLoading(false);
+        }
+      } else {
+        setPermisosLoading(false);
+      }
+
+      if (puedeVerVacaciones) {
+        setVacacionesLoading(true);
+        try {
+          const d = await cargarVacaciones();
+          if (!cancelado) setVacaciones(d);
+        } catch {
+          if (!cancelado) setVacaciones(null);
+        } finally {
+          if (!cancelado) setVacacionesLoading(false);
+        }
+      } else {
+        setVacacionesLoading(false);
+      }
+    })();
+    return () => {
+      cancelado = true;
+    };
+  }, [puedeVerPermisos, cargarPermisos, puedeVerVacaciones, cargarVacaciones]);
+
+  // También en secuencia al actualizar, por la misma razón.
+  const actualizar = async () => {
+    setRefrescando(true);
+    try {
+      setResumen(await cargarResumen());
+      if (puedeVerBiometricos) setBio(await cargarBio());
+      if (puedeVerPermisos) setPermisos(await cargarPermisos());
+      if (puedeVerVacaciones) setVacaciones(await cargarVacaciones());
+    } catch (e) {
+      console.error("Error actualizando dashboard", e);
+    } finally {
+      setRefrescando(false);
+    }
   };
 
-  const tendenciaTotal = previousResumen 
-    ? getTrend(resumen?.total || 0, previousResumen.total) 
-    : null;
-  const tendenciaAprobadas = previousResumen 
-    ? getTrend(resumen?.aprobadas || 0, previousResumen.aprobadas) 
-    : null;
+  const porDiaBio = useMemo(
+    () =>
+      (bio?.por_dia || []).map((x) => ({
+        ...x,
+        etiqueta: formatearFecha(x.fecha, { weekday: "short", day: "2-digit" }),
+        titulo: formatearFecha(x.fecha, { weekday: "long", day: "2-digit", month: "long" }),
+      })),
+    [bio],
+  );
 
-  const porcentajeAprobadas = resumen?.total > 0
-    ? Math.round((resumen.aprobadas / resumen.total) * 100)
-    : 0;
 
-  const porcentajeBorrador = resumen?.total > 0
-    ? Math.round((resumen.borrador / resumen.total) * 100)
-    : 0;
+  const total = Number(resumen?.total) || 0;
+  const borrador = Number(resumen?.borrador) || 0;
+  const enRevision = Number(resumen?.en_revision) || 0;
+  const aprobadas = Number(resumen?.aprobadas) || 0;
+  const rechazadas = Number(resumen?.rechazadas) || 0;
+  const porGestionar = borrador + enRevision;
+  const porcentajeAprobadas = total > 0 ? Math.round((aprobadas / total) * 100) : 0;
+  const porcentajeRechazadas = total > 0 ? Math.round((rechazadas / total) * 100) : 0;
 
-  const porcentajeRechazadas = resumen?.total > 0
-    ? Math.round((resumen.rechazadas / resumen.total) * 100)
-    : 0;
+  const permisosTotal = Object.values(permisos?.resumen || {}).reduce((a, n) => a + n, 0);
+  const permisosPendientes = permisos?.resumen?.PENDIENTE || 0;
+  const permisosAprobados = permisos?.resumen?.APROBADO || 0;
 
-  const alertas = [];
-  if (resumen?.en_revision > 5) {
-    alertas.push(`${resumen.en_revision} acciones requieren revisión urgente`);
-  }
-  if (resumen?.borrador > 10) {
-    alertas.push(`${resumen.borrador} borradores pendientes por completar`);
-  }
-  if (resumen?.rechazadas > 3) {
-    alertas.push(`${resumen.rechazadas} acciones fueron insubsistentes`);
-  }
+  const vacacionesTotal = Object.values(vacaciones?.resumen || {}).reduce((a, n) => a + n, 0);
+  const vacacionesPendientes = vacaciones?.resumen?.PENDIENTE || 0;
+  const vacacionesAprobadas = vacaciones?.resumen?.APROBADO || 0;
 
-  // Datos para el gráfico de tendencias
-  const datosTendencia = useMemo(() => {
-    if (!resumen) return null;
-    return {
-      labels: ["Borrador", "En Revisión", "Aprobadas", "Insubsistentes"],
-      values: [resumen.borrador, resumen.en_revision, resumen.aprobadas, resumen.rechazadas],
-      colors: ["#eab308", "#f97316", "#22c55e", "#ef4444"],
-    };
-  }, [resumen]);
+  const novedades = useMemo(() => {
+    const items = [];
+    if (enRevision > 5) {
+      items.push({ tono: "advertencia", texto: `${enRevision} acciones requieren revisión urgente`, href: "/acciones" });
+    }
+    if (borrador > 10) {
+      items.push({ tono: "advertencia", texto: `${borrador} borradores pendientes por completar`, href: "/acciones" });
+    }
+    if (rechazadas > 3) {
+      items.push({ tono: "advertencia", texto: `${rechazadas} acciones fueron insubsistentes`, href: "/acciones" });
+    }
+    if (puedeVerBiometricos && bio) {
+      if (bio.resumen.incompletas > 0) {
+        items.push({
+          tono: "advertencia",
+          texto: `${bio.resumen.incompletas} marcación(es) incompleta(s) por revisar`,
+          href: "/biometricos/marcaciones",
+        });
+      }
+      // Atrasos: oculto hasta nuevo aviso (depende del horario temporal).
+    }
+    if (puedeVerPermisos && permisos && permisosPendientes > 0) {
+      items.push({
+        tono: "advertencia",
+        texto: `${permisosPendientes} solicitud(es) de permiso pendiente(s) de aprobación`,
+        href: "/permisos/bandeja",
+      });
+    }
+    if (puedeVerVacaciones && vacaciones && vacacionesPendientes > 0) {
+      items.push({
+        tono: "advertencia",
+        texto: `${vacacionesPendientes} solicitud(es) de vacaciones pendiente(s) de aprobación`,
+        href: "/permisos/bandeja-vacaciones",
+      });
+    }
+    return items;
+  }, [
+    borrador,
+    enRevision,
+    rechazadas,
+    bio,
+    puedeVerBiometricos,
+    puedeVerPermisos,
+    permisos,
+    permisosPendientes,
+    puedeVerVacaciones,
+    vacaciones,
+    vacacionesPendientes,
+  ]);
 
   if (loading) {
     return (
       <div className="p-8 flex items-center justify-center min-h-[500px]">
         <div className="text-center">
-          <div className="animate-spin rounded-full h-16 w-16 border-b-2 border-blue-600 mx-auto mb-6"></div>
-          <p className="text-gray-600 font-medium">Cargando dashboard...</p>
-          <p className="text-sm text-gray-400 mt-1">Obteniendo información actualizada</p>
+          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto mb-5"></div>
+          <p className="text-slate-600 font-medium">Cargando dashboard...</p>
         </div>
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen bg-linear-to-br from-slate-50 via-white to-blue-50 p-4 sm:p-6 lg:p-8">
-      <div className="max-w-7xl mx-auto">
-        {/* Header */}
-        <div className="mb-8">
-          <div className="flex items-center gap-4 mb-2">
-            <div className="p-3 bg-linear-to-br from-blue-600 to-blue-700 rounded-2xl shadow-lg shadow-blue-200">
-              <FiFileText className="h-6 w-6 text-white" />
-            </div>
-            <div>
-              <h1 className="text-3xl font-bold text-gray-900 tracking-tight">
-                Dashboard de Acciones de Personal
-              </h1>
-              <p className="text-gray-500 mt-1">
-                Resumen general del estado de las solicitudes
-                {resumen?.ultimaActualizacion && (
-                  <span className="text-sm text-gray-400 ml-2">
-                    • Última actualización:{" "}
-                    {new Date(resumen.ultimaActualizacion).toLocaleDateString("es-ES", {
-                      day: "2-digit",
-                      month: "long",
-                      year: "numeric",
-                      hour: "2-digit",
-                      minute: "2-digit",
-                    })}
-                  </span>
-                )}
-              </p>
-            </div>
+    <div className="min-h-screen bg-slate-50 p-4 sm:p-6 lg:p-8">
+      <div className="max-w-7xl mx-auto space-y-5">
+        {/* Encabezado */}
+        <div className="flex items-center justify-between gap-3">
+          <div>
+            <h1 className="text-xl sm:text-2xl font-bold text-slate-900">Resumen general</h1>
+            <p className="text-sm text-slate-500">Indicadores de gestión de Talento Humano</p>
           </div>
+          <button
+            onClick={actualizar}
+            disabled={refrescando}
+            className="flex items-center gap-2 px-3 py-2 text-sm font-medium text-institucional bg-white border border-slate-200 rounded-lg shadow-sm hover:bg-slate-50 disabled:opacity-60 transition-colors shrink-0"
+          >
+            <RefreshCw size={15} className={refrescando ? "animate-spin" : ""} />
+            <span className="hidden sm:inline">Actualizar</span>
+          </button>
         </div>
 
-        {/* Alertas */}
-        {alertas.length > 0 && (
-          <div className="mb-6 bg-linear-to-r from-amber-50 to-yellow-50 border-l-4 border-amber-500 rounded-xl shadow-sm">
-            <div className="p-5">
-              <div className="flex items-start gap-3">
-                <div className="p-2 bg-amber-100 rounded-lg">
-                  <FiAlertCircle className="text-amber-600" size={20} />
-                </div>
-                <div>
-                  <h3 className="font-semibold text-amber-800">
-                    Acciones requeridas
-                  </h3>
-                  <ul className="text-sm text-amber-700 mt-2 space-y-1">
-                    {alertas.map((alerta, idx) => (
-                      <li key={idx} className="flex items-center gap-2">
-                        <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
-                        {alerta}
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              </div>
-            </div>
+        {/* KPI */}
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+          <KpiTile icon={FileText} label="Total de acciones" value={total} description="Solicitudes registradas" />
+          <KpiTile
+            icon={CheckCircle2}
+            label="Aprobadas"
+            value={aprobadas}
+            description={`${porcentajeAprobadas}% del total`}
+            tono="positivo"
+          />
+          <KpiTile
+            icon={ListTodo}
+            label="Por gestionar"
+            value={porGestionar}
+            description="Borrador y en revisión"
+            tono={porGestionar > 0 ? "advertencia" : "positivo"}
+          />
+          {/* Puntualidad: oculta hasta nuevo aviso (depende del horario
+              temporal). Mientras tanto se muestra Insubsistentes para todos. */}
+          <KpiTile
+            icon={AlertTriangle}
+            label="Insubsistentes"
+            value={rechazadas}
+            description={`${porcentajeRechazadas}% del total`}
+            tono={rechazadas > 0 ? "peligro" : "positivo"}
+          />
+        </div>
+
+        {/* Acciones de Personal */}
+        <SeccionDashboard icon={FileText} titulo="Acciones de Personal" subtitulo="Estado de las solicitudes">
+          <GraficoEstado data={resumen || {}} />
+        </SeccionDashboard>
+
+        {/* Permisos y Vacaciones */}
+        {(puedeVerPermisos || puedeVerVacaciones) && (
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+            {puedeVerPermisos && (
+              <SeccionDashboard
+                icon={GitBranch}
+                titulo="Permisos"
+                subtitulo="Acumulado de solicitudes"
+                accion={
+                  <Link to="/permisos/reporte" className="text-sm text-blue-600 hover:underline whitespace-nowrap">
+                    Ver reporte →
+                  </Link>
+                }
+              >
+                {permisosLoading && !permisos ? (
+                  <div className="h-20 flex items-center justify-center text-sm text-slate-400">Cargando…</div>
+                ) : (
+                  <div className="grid grid-cols-3 gap-3">
+                    <KpiTile icon={ListTodo} label="Total" value={permisosTotal} description="Solicitudes" />
+                    <KpiTile
+                      icon={Hourglass}
+                      label="Pendientes"
+                      value={permisosPendientes}
+                      description="Por aprobar"
+                      tono={permisosPendientes > 0 ? "advertencia" : "positivo"}
+                    />
+                    <KpiTile icon={CheckCircle2} label="Aprobados" value={permisosAprobados} description="Del total" tono="positivo" />
+                  </div>
+                )}
+              </SeccionDashboard>
+            )}
+
+            {puedeVerVacaciones && (
+              <SeccionDashboard
+                icon={Umbrella}
+                titulo="Vacaciones"
+                subtitulo="Acumulado de solicitudes"
+                accion={
+                  <Link to="/permisos/reporte-vacaciones" className="text-sm text-blue-600 hover:underline whitespace-nowrap">
+                    Ver reporte →
+                  </Link>
+                }
+              >
+                {vacacionesLoading && !vacaciones ? (
+                  <div className="h-20 flex items-center justify-center text-sm text-slate-400">Cargando…</div>
+                ) : (
+                  <div className="grid grid-cols-3 gap-3">
+                    <KpiTile icon={ListTodo} label="Total" value={vacacionesTotal} description="Solicitudes" />
+                    <KpiTile
+                      icon={Hourglass}
+                      label="Pendientes"
+                      value={vacacionesPendientes}
+                      description="Por aprobar"
+                      tono={vacacionesPendientes > 0 ? "advertencia" : "positivo"}
+                    />
+                    <KpiTile icon={CheckCircle2} label="Aprobadas" value={vacacionesAprobadas} description="Del total" tono="positivo" />
+                  </div>
+                )}
+              </SeccionDashboard>
+            )}
           </div>
         )}
 
-        {/* KPI Cards */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-5 mb-8">
-          <StatCard
-            title="Total Solicitudes"
-            value={resumen?.total || 0}
-            icon={<FiFileText size={22} />}
-            color="blue"
-            description="Total de acciones registradas"
-            trend={tendenciaTotal?.direction}
-            trendValue={tendenciaTotal?.value ? `${tendenciaTotal.value}%` : null}
-          />
-          <StatCard
-            title="Borrador"
-            value={resumen?.borrador || 0}
-            icon={<FiClock size={22} />}
-            color="yellow"
-            description={`${porcentajeBorrador}% del total · Pendientes de envío`}
-          />
-          <StatCard
-            title="En Revisión"
-            value={resumen?.en_revision || 0}
-            icon={<FiAlertCircle size={22} />}
-            color="orange"
-            description={`${resumen?.en_revision === 0 ? "Sin pendientes" : "Requieren atención inmediata"}`}
-          />
-          <StatCard
-            title="Aprobadas"
-            value={resumen?.aprobadas || 0}
-            icon={<FiCheckCircle size={22} />}
-            color="green"
-            description={`${porcentajeAprobadas}% tasa de aprobación`}
-            trend={tendenciaAprobadas?.direction}
-            trendValue={tendenciaAprobadas?.value ? `${tendenciaAprobadas.value}%` : null}
-          />
-          <StatCard
-            title="Insubsistentes"
-            value={resumen?.rechazadas || 0}
-            icon={<FiXCircle size={22} />}
-            color="red"
-            description={`${porcentajeRechazadas}% del total · Requieren revisión`}
-          />
-        </div>
-
-        {/* Gráficos y visualizaciones */}
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8">
-          {/* Gráfico de distribución por estado */}
-          <div className="lg:col-span-2 bg-white rounded-2xl shadow-xl border border-gray-200 p-6 hover:shadow-2xl transition-shadow">
-            <div className="flex items-center justify-between mb-6">
-              <div>
-                <h2 className="text-xl font-bold text-gray-900">
-                  Distribución por Estado
-                </h2>
-                <p className="text-sm text-gray-500 mt-1">
-                  Visualización del flujo de acciones
-                </p>
+        {/* Biométricos */}
+        {puedeVerBiometricos && (
+          <SeccionDashboard
+            icon={Fingerprint}
+            titulo="Biométricos"
+            subtitulo="Asistencia del período"
+            accion={
+              <div className="flex items-center gap-3">
+                <select
+                  value={presetBio}
+                  onChange={(e) => setPresetBio(e.target.value)}
+                  className="text-sm border border-slate-200 rounded-lg px-2.5 py-1.5 text-slate-700 bg-white"
+                >
+                  {PRESETS.map((p) => (
+                    <option key={p.id} value={p.id}>{p.label}</option>
+                  ))}
+                </select>
+                <Link to="/biometricos/asistencia" className="text-sm text-blue-600 hover:underline whitespace-nowrap">
+                  Ver asistencia diaria →
+                </Link>
               </div>
-              <div className="p-2 bg-gray-100 rounded-lg">
-                <FiTrendingUp className="text-gray-500" size={18} />
-              </div>
-            </div>
-            {datosTendencia && (
-              <GraficoEstado data={resumen} />
-            )}
-            <div className="mt-6 p-4 bg-gray-50 rounded-xl">
-              <p className="text-sm text-gray-600">
-                <span className="font-semibold">Análisis:</span>{" "}
-                {resumen?.borrador > resumen?.aprobadas + resumen?.en_revision
-                  ? "Hay una alta cantidad de borradores pendientes. Se recomienda completarlos e iniciar su firma."
-                  : resumen?.en_revision > 5
-                  ? "Existen varias acciones en revisión que requieren atención prioritaria."
-                  : "El flujo de aprobación se encuentra dentro de parámetros normales."}
-              </p>
-            </div>
-          </div>
-
-          {/* Resumen ejecutivo */}
-          <div className="bg-white rounded-2xl shadow-xl border border-gray-200 p-6 hover:shadow-2xl transition-shadow">
-            <div className="flex items-center gap-3 mb-6">
-              <div className="p-2 bg-blue-100 rounded-lg">
-                <FiTrendingUp className="text-blue-600" size={20} />
-              </div>
-              <h2 className="text-xl font-bold text-gray-900">
-                Resumen Ejecutivo
-              </h2>
-            </div>
-
-            <div className="space-y-4">
-              {/* Indicador de productividad */}
-              <div className="p-4 bg-linear-to-r from-blue-50 to-indigo-50 rounded-xl">
-                <h3 className="font-semibold text-blue-800 mb-1">Productividad</h3>
-                <p className="text-2xl font-bold text-blue-600">
-                  {porcentajeAprobadas}%
-                </p>
-                <p className="text-sm text-blue-700 mt-1">
-                  de las acciones han sido procesadas
-                </p>
-                <div className="mt-3 h-2 bg-blue-200 rounded-full overflow-hidden">
-                  <div 
-                    className="h-full bg-blue-600 rounded-full transition-all duration-500"
-                    style={{ width: `${porcentajeAprobadas}%` }}
+            }
+          >
+            {bioLoading && !bio ? (
+              <div className="h-[200px] flex items-center justify-center text-sm text-slate-400">Cargando…</div>
+            ) : (
+              <div className={`transition-opacity ${bioLoading ? "opacity-60" : ""}`}>
+                {/* Puntualidad/Atrasos y el ranking por unidad: ocultos
+                    hasta nuevo aviso (dependen del horario temporal). */}
+                <div className="grid grid-cols-2 gap-4 mb-6">
+                  <KpiTile icon={Users} label="Con marcaciones" value={bio?.resumen.personas ?? "—"} description="Personas" />
+                  <KpiTile
+                    icon={AlertTriangle}
+                    label="Incompletos"
+                    value={bio?.resumen.incompletas ?? "—"}
+                    description="Marcaciones"
+                    tono={bio?.resumen.incompletas > 0 ? "peligro" : "positivo"}
                   />
                 </div>
-              </div>
 
-              {/* Indicador de eficiencia */}
-              <div className="p-4 bg-linear-to-r from-green-50 to-emerald-50 rounded-xl">
-                <h3 className="font-semibold text-green-800 mb-1">Eficiencia</h3>
-                <p className="text-sm text-green-700">
-                  {resumen?.en_revision === 0
-                    ? "✅ Sin acciones pendientes de revisión"
-                    : `⏳ ${resumen.en_revision} acciones en proceso de revisión`}
-                </p>
-                {resumen?.en_revision > 0 && (
-                  <div className="mt-2 text-xs text-green-600">
-                    Tiempo estimado de respuesta: <strong>24-48 horas</strong>
+                <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Marcaciones incompletas por día</p>
+                {porDiaBio.length > 1 ? (
+                  <ResponsiveContainer width="100%" height={200}>
+                    <BarChart data={porDiaBio} margin={{ top: 8, right: 8, left: -16, bottom: 0 }} barCategoryGap="25%">
+                      <CartesianGrid vertical={false} stroke={COLOR_GRID} />
+                      <XAxis dataKey="etiqueta" {...ejeProps} />
+                      <YAxis allowDecimals={false} {...ejeProps} axisLine={false} />
+                      <Tooltip {...tooltipProps} labelFormatter={(_, p) => p?.[0]?.payload?.titulo} />
+                      <Bar dataKey="incompletas" name="Incompleta" fill={COLORES_ASISTENCIA.incompleta} radius={[4, 4, 0, 0]} />
+                    </BarChart>
+                  </ResponsiveContainer>
+                ) : (
+                  <div className="h-[120px] flex items-center justify-center text-sm text-slate-400 bg-slate-50 rounded-lg">
+                    {porDiaBio.length === 0 ? "Sin datos en el período" : "Datos insuficientes para mostrar una tendencia diaria"}
                   </div>
                 )}
               </div>
+            )}
+          </SeccionDashboard>
+        )}
 
-              {/* Indicador de calidad */}
-              <div className="p-4 bg-linear-to-r from-purple-50 to-pink-50 rounded-xl">
-                <h3 className="font-semibold text-purple-800 mb-1">Calidad</h3>
-                <p className="text-sm text-purple-700">
-                  {porcentajeRechazadas < 10
-                    ? "✅ Índice de insubsistencias bajo"
-                    : "⚠️ Alto índice de insubsistencias. Revisar criterios de aprobación"}
-                </p>
-              </div>
-            </div>
-          </div>
-        </div>
+        {/* Observaciones y alertas */}
+        <SeccionDashboard icon={AlertTriangle} titulo="Novedades" subtitulo="Observaciones del período">
+          <Novedades items={novedades} />
+        </SeccionDashboard>
       </div>
     </div>
   );

@@ -1,4 +1,4 @@
-import { Outlet } from "react-router-dom";
+import { Outlet, useLocation } from "react-router-dom";
 import { Suspense, useState } from "react";
 import Sidebar from "../Layout/Sidebar";
 import Header from "../Layout/Header";
@@ -10,6 +10,7 @@ import { useAuth } from "../../../features/auth/AuthContext";
 
 export default function MainLayout() {
   const { user } = useAuth();
+  const location = useLocation();
   // 01B.4C (D-08): con el cambio de contraseña pendiente la sesión solo puede
   // cambiarla o cerrarse; la página no se monta (sus peticiones recibirían 403).
   const restringida = user?.debe_cambiar_password === true;
@@ -35,7 +36,9 @@ export default function MainLayout() {
             {/* pasamos setter a las páginas */}
             {!restringida && (
               <Suspense fallback={<p className="text-gray-500">Cargando…</p>}>
-                <Outlet context={{ setHeaderConfig }} />
+                <div key={location.pathname} className="animate-page-enter">
+                  <Outlet context={{ setHeaderConfig }} />
+                </div>
               </Suspense>
             )}
           </main>
