@@ -1,16 +1,57 @@
-# React + Vite
+# SITH — Frontend (rrhh-frontend)
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+Interfaz web del Sistema de Talento Humano del Hospital Provincial Verdi Cevallos Balda (HPVCB). Consume la API de [`rrhh-backend`](../rrhh-backend) para la gestión de personal, acciones de personal con firma electrónica, permisos y vacaciones con flujo de aprobación, y asistencia biométrica.
 
-Currently, two official plugins are available:
+## Stack
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Babel](https://babeljs.io/) (or [oxc](https://oxc.rs) when used in [rolldown-vite](https://vite.dev/guide/rolldown)) for Fast Refresh
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/) for Fast Refresh
+- React 19 + Vite
+- Tailwind CSS v4 (CSS-first, sin `tailwind.config.js`)
+- React Router v7 (rutas por rol: servidor, jefe de área, gerente, UATH, administrador)
+- `axios` para la API, `framer-motion` para animaciones, `recharts` para gráficos
+- `sweetalert2` para confirmaciones/alertas, `xlsx-js-style` para exportar reportes a Excel
 
-## React Compiler
+## Estructura
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+```
+src/
+  App.jsx             definición de rutas (quién puede abrir cada una: shared/auth/accesoRutas.js)
+  features/           un módulo de negocio por carpeta (pages, components, hooks), entre ellos:
+    acciones/         acciones de personal (solicitud, firma electrónica, recepción)
+    auth/             login y contexto de sesión
+    biometricos/      asistencia diaria, marcaciones, dispositivos
+    permisos/         permisos y vacaciones (bandejas, reportes, cronograma)
+    dashboard/        panel de indicadores
+    auditoria/, distributivo/, firmantes/, notificaciones/
+  shared/             componentes de layout, autenticación/autorización de rutas, utilidades comunes
+test/                 pruebas de los contratos críticos del cliente (acceso por rol, credenciales, etc.)
+```
 
-## Expanding the ESLint configuration
+## Requisitos
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+- Node.js 18+
+- La API de `rrhh-backend` corriendo y accesible
+
+## Configuración
+
+La URL de la API se define por variable de entorno (`VITE_API_URL`), en `.env.development` y `.env.production`. No contienen secretos: es la URL pública de la API.
+
+## Uso
+
+```bash
+npm install
+npm run dev        # servidor de desarrollo, por defecto en :5173
+npm run build       # build de producción (carpeta dist/)
+npm run preview     # sirve el build de producción localmente
+```
+
+### Calidad
+
+```bash
+npm run lint    # ESLint
+npm test        # pruebas (Node test runner)
+```
+
+## Documentación adicional
+
+- Decisiones de arquitectura (ADRs) y bitácora de fases: `../SITH-UX-2.0/`
+- Guía técnica y manual de usuario del sistema completo: `../docs/`
