@@ -28,7 +28,6 @@ const AsistenciaDiaria = lazy(() => import("./features/biometricos/pages/Asisten
 const Marcaciones = lazy(() => import("./features/biometricos/pages/Marcaciones"));
 const MapeoIds = lazy(() => import("./features/biometricos/pages/MapeoIds"));
 const Dispositivos = lazy(() => import("./features/biometricos/pages/Dispositivos"));
-const HorarioTemporal = lazy(() => import("./features/biometricos/pages/HorarioTemporal"));
 const Auditoria = lazy(() => import("./features/auditoria/pages/Auditoria"));
 
 export default function App() {
@@ -65,7 +64,6 @@ export default function App() {
         <Route path="/biometricos/marcaciones" element={<Marcaciones />} />
         <Route path="/biometricos/mapeo" element={<MapeoIds />} />
         <Route path="/biometricos/dispositivos" element={<Dispositivos />} />
-        <Route path="/biometricos/horario" element={<HorarioTemporal />} />
         <Route path="/auditoria" element={<Auditoria />} />
       </Route>
 

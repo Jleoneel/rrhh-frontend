@@ -8,7 +8,6 @@ import {
   Loader2,
   Users,
   CheckCircle,
-  AlarmClock,
   AlertTriangle,
   User,
   LogIn,
@@ -40,9 +39,7 @@ import {
 
 const ESTADOS_FILTRO = [
   { value: "", label: "Todos los estados" },
-  { value: "puntual", label: "Puntual" },
-  { value: "atraso", label: "Con atraso" },
-  { value: "salida_anticipada", label: "Salida anticipada" },
+  // Puntual/atraso/salida anticipada: ocultos hasta nuevo aviso.
   { value: "incompleta", label: "Incompleta (sin entrada/salida)" },
   { value: "con_permiso", label: "Con permiso o vacaciones" },
   { value: "justificado", label: "Justificado (vacaciones / permiso de jornada)" },
@@ -170,8 +167,6 @@ export default function AsistenciaDiaria() {
           { titulo: "Entrada esperada", ancho: 10 },
           { titulo: "Salida esperada", ancho: 10 },
           { titulo: "Horas trabajadas (h:mm)", ancho: 13 },
-          { titulo: "Atraso (h:mm)", ancho: 10 },
-          { titulo: "Salida anticipada (h:mm)", ancho: 12 },
           { titulo: "Permisos / vacaciones", ancho: 34, texto: true },
           { titulo: "Horas de permiso (h:mm)", ancho: 12 },
           { titulo: "Estado", ancho: 40, texto: true },
@@ -196,8 +191,6 @@ export default function AsistenciaDiaria() {
           f.laborable ? f.entrada_esperada : "",
           f.laborable ? f.salida_esperada : "",
           minutosAHHMM(f.minutos_trabajados),
-          f.atraso_min ? minutosAHHMM(f.atraso_min) : "",
-          f.salida_anticipada_min ? minutosAHHMM(f.salida_anticipada_min) : "",
           [
             f.vacacion_tipo ? textoVacacion(f.vacacion_tipo) : null,
             f.vacacion_pendiente_tipo ? `${textoVacacion(f.vacacion_pendiente_tipo)} (pendiente)` : null,
@@ -210,11 +203,9 @@ export default function AsistenciaDiaria() {
           textoMarcacionesDia(f.marcaciones_dia),
         ]),
         estiloCelda: (i, c) => {
-          if (c === 17) return { ...COLOR_TIPO[etiquetas[i][0]?.tipo], bold: true };
+          if (c === 15) return { ...COLOR_TIPO[etiquetas[i][0]?.tipo], bold: true };
           if (c === 9 && filas[i].almuerzo_excedido_min > 0) return { texto: COLOR_TIPO.alerta.texto, bold: true };
-          if (c === 13 && filas[i].atraso_min > 0) return { texto: COLOR_TIPO.atraso.texto, bold: true };
-          if (c === 14 && filas[i].salida_anticipada_min > 0) return { texto: COLOR_TIPO.anticipada.texto, bold: true };
-          if (c === 15 && (filas[i].permisos || filas[i].vacacion_tipo)) return { texto: COLOR_TIPO.permiso.texto };
+          if (c === 13 && (filas[i].permisos || filas[i].vacacion_tipo)) return { texto: COLOR_TIPO.permiso.texto };
           return undefined;
         },
       });
@@ -226,11 +217,6 @@ export default function AsistenciaDiaria() {
           { titulo: "Servidor", ancho: 34, texto: true },
           { titulo: "Unidad", ancho: 32, texto: true },
           { titulo: "Días laborables con marcación", ancho: 13 },
-          { titulo: "Días puntuales", ancho: 10 },
-          { titulo: "Días con atraso", ancho: 10 },
-          { titulo: "Tiempo de atraso (h:mm)", ancho: 10 },
-          { titulo: "Días con salida anticipada", ancho: 12 },
-          { titulo: "Tiempo de salida anticipada (h:mm)", ancho: 12 },
           { titulo: "Días incompletos", ancho: 11 },
           { titulo: "Días justificados con marcación (vacaciones / permiso de jornada)", ancho: 15 },
           { titulo: "Días no laborables con marcación", ancho: 13 },
@@ -241,15 +227,12 @@ export default function AsistenciaDiaria() {
         ],
         filas: resumenServ.map((r) => [
           r.cedula, r.nombres, r.unidad_organica || "",
-          r.dias_laborables, r.dias_puntuales, r.dias_atraso, minutosAHHMM(r.minutos_atraso),
-          r.dias_salida_anticipada, minutosAHHMM(r.minutos_salida_anticipada), r.dias_incompletos,
+          r.dias_laborables, r.dias_incompletos,
           r.dias_justificados, r.dias_no_laborables, minutosAHHMM(r.minutos_permiso),
           r.permisos_no_utilizados, r.dias_marco_en_vacaciones, minutosAHHMM(r.minutos_trabajados),
         ]),
         estiloCelda: (i, c) => {
-          if ((c === 5 || c === 6) && resumenServ[i].dias_atraso > 0)
-            return { texto: COLOR_TIPO.atraso.texto, bold: true };
-          if (c === 14 && resumenServ[i].dias_marco_en_vacaciones > 0)
+          if (c === 9 && resumenServ[i].dias_marco_en_vacaciones > 0)
             return { texto: COLOR_TIPO.alerta.texto, bold: true };
           return undefined;
         },
@@ -261,18 +244,17 @@ export default function AsistenciaDiaria() {
         ["Período", `Del ${periodo.desde} al ${periodo.hasta}`],
         ["Filtros aplicados", filtroTxt],
         ["Horario temporal", horario ? `${horario.hora_entrada} a ${horario.hora_salida} (${dias})` : ""],
-        ["Tolerancia de entrada", horario ? `${horario.tolerancia_min} min; pasada la tolerancia, el atraso se cuenta desde ${horario.hora_entrada}` : ""],
         ["Régimen incluido", horario?.regimen_laboral || ""],
         ["Entrada / salida", "Primera y última marcación del día (salvo el caso de almuerzo indicado abajo)"],
         ["Almuerzo", horario ? `No es obligatorio marcarlo. Dos marcaciones seguidas entre la entrada y la salida, entre las ${horario.almuerzo_desde} y las ${horario.almuerzo_hasta} y separadas como máximo ${horario.almuerzo_max_min} min, son salida y regreso de almuerzo (si hay varias, cuenta la primera pareja)` : ""],
         ["Almuerzo descontado", horario ? `Lo marcado, mínimo ${horario.almuerzo_min} min; si no lo marcó, ${horario.almuerzo_min} min (proporcional si la jornada cubre solo parte de la franja)` : ""],
-        ["Almuerzo excedido", horario ? `Lo marcado por encima de ${horario.almuerzo_min} min; solo informativo, no es atraso` : ""],
+        ["Almuerzo excedido", horario ? `Lo marcado por encima de ${horario.almuerzo_min} min; solo informativo` : ""],
         ["Regreso de almuerzo como última marcación", "Si la última marcación del día es el regreso de almuerzo y es antes de la salida esperada, no se toma como salida: el día queda Sin salida (olvidó marcar al irse), no como salida anticipada"],
         ["Jornada en curso", horario ? `El día de hoy, antes de las ${horario.hora_salida}, solo se registra la entrada (estado En jornada); la salida se calcula pasada esa hora` : ""],
         ["Una sola marcación", "Antes de la mitad de la jornada cuenta como entrada (Sin salida); desde la mitad, como salida (Sin entrada)"],
         ["Marcaciones repetidas", horario ? `Separadas por menos de ${horario.margen_duplicado_min} min cuentan como una` : ""],
         ["Permisos por horas", "Solo los APROBADOS justifican; los pendientes se informan. Un permiso al inicio de la jornada corre la entrada esperada a su fin (con la misma tolerancia); uno al final adelanta la salida esperada a su inicio; los de mitad de jornada se descuentan de las horas trabajadas"],
-        ["Vacaciones / permiso con cargo", "Solo los APROBADOS: el día queda justificado y no cuenta para puntualidad, atrasos ni incompletos"],
+        ["Vacaciones / permiso con cargo", "Solo los APROBADOS: el día queda justificado y no cuenta para incompletos"],
         ["Permiso no utilizado", "Tenía permiso al inicio (o final) de la jornada pero marcó a la hora normal"],
         ["Marcó estando de vacaciones", "Día hábil con vacaciones o permiso con cargo APROBADO en el que hubo marcación: revisar si las tomó realmente (no se descuenta nada automáticamente)"],
         ["No incluye", "Días sin ninguna marcación (ausencias, o vacaciones y permisos sin marcación); IDs de biométrico sin mapear"],
@@ -306,8 +288,7 @@ export default function AsistenciaDiaria() {
         <BiometricosHeader
           icon={CalendarCheck}
           titulo="Asistencia diaria"
-          subtitulo="Entrada y salida por servidor y día, según el horario temporal"
-          horario={horario}
+          subtitulo="Entrada y salida por servidor y día"
         >
           <button
             onClick={exportar}
@@ -326,14 +307,10 @@ export default function AsistenciaDiaria() {
           </button>
         </BiometricosHeader>
 
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-6 mb-6">
+        <div className="grid grid-cols-2 gap-6 mb-6">
           <StatCard label="Registros (persona-día)" value={r?.registros ?? "—"} icon={Users} color="blue"
             onClick={() => filtrar(setEstado)("")} />
-          <StatCard label="Puntuales" value={r?.puntuales ?? "—"} icon={CheckCircle} color="green"
-            onClick={() => filtrar(setEstado)("puntual")} />
-          <StatCard label="Con atraso" value={r?.atrasos ?? "—"} icon={AlarmClock} color="amber"
-            trend={r?.minutos_atraso ? `${minutosATexto(r.minutos_atraso)} acumulados` : undefined}
-            onClick={() => filtrar(setEstado)("atraso")} />
+          {/* Puntuales/Con atraso: ocultos hasta nuevo aviso. */}
           <StatCard label="Incompletas" value={r?.incompletas ?? "—"} icon={AlertTriangle} color="red"
             onClick={() => filtrar(setEstado)("incompleta")} />
         </div>
@@ -395,7 +372,7 @@ export default function AsistenciaDiaria() {
               </div>
               <p className="text-gray-500 font-medium text-lg">Sin registros de asistencia en este período</p>
               <p className="text-sm text-gray-400 mt-1">
-                Solo aparecen servidores del régimen del horario temporal con su ID de biométrico mapeado
+                Solo aparecen servidores con su ID de biométrico mapeado
               </p>
             </div>
           ) : (
@@ -438,9 +415,7 @@ export default function AsistenciaDiaria() {
                       <td className="px-5 py-4 text-sm text-gray-600 max-w-[200px]">{f.unidad_organica || "—"}</td>
                       <td className="px-5 py-4">
                         {f.entrada ? (
-                          <span className={`inline-flex items-center gap-1.5 text-sm font-mono px-2 py-1 rounded-lg ${
-                            f.atraso_min > 0 ? "bg-amber-50 text-amber-800" : "bg-green-50 text-green-700"
-                          }`}>
+                          <span className="inline-flex items-center gap-1.5 text-sm font-mono px-2 py-1 rounded-lg bg-green-50 text-green-700">
                             <LogIn size={12} /> {f.entrada}
                           </span>
                         ) : (
@@ -452,9 +427,7 @@ export default function AsistenciaDiaria() {
                       </td>
                       <td className="px-5 py-4">
                         {f.salida ? (
-                          <span className={`inline-flex items-center gap-1.5 text-sm font-mono px-2 py-1 rounded-lg ${
-                            f.salida_anticipada_min > 0 ? "bg-orange-50 text-orange-700" : "bg-slate-100 text-slate-700"
-                          }`}>
+                          <span className="inline-flex items-center gap-1.5 text-sm font-mono px-2 py-1 rounded-lg bg-slate-100 text-slate-700">
                             <LogOut size={12} /> {f.salida}
                           </span>
                         ) : (

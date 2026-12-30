@@ -1,5 +1,16 @@
 // Utilidades compartidas por las pantallas de Biométricos.
 
+// Colores de estado de asistencia (bien / advertencia / serio / crítico),
+// reservados para su significado y siempre acompañados de leyenda con
+// texto. Los usan el Panel y el resumen de Biométricos en el Dashboard.
+export const COLORES_ASISTENCIA = {
+  puntual: "#0ca30c",
+  atraso: "#fab219",
+  anticipada: "#ec835a",
+  incompleta: "#d03b3b",
+  magnitud: "#2563eb",
+};
+
 // Fecha local YYYY-MM-DD (sin pasar por UTC, que en Ecuador corre el día).
 export const fechaLocal = (d = new Date()) => d.toLocaleDateString("en-CA");
 
@@ -90,11 +101,10 @@ export const textoPermisos = (permisos) =>
     .map((p) => `${p.inicio}–${p.fin} ${p.tipo}${p.estado !== "APROBADO" ? " (pendiente)" : ""}`)
     .join("; ");
 
-// Etiquetas del día de asistencia (completitud + atraso / salida
-// anticipada + permisos / vacaciones + alertas). Las usan la tabla y el
-// Excel, para que ambos digan exactamente lo mismo. "puntual" sigue el
-// mismo criterio que FILTRO_ESTADO.puntual del backend. Solo los permisos
-// y vacaciones APROBADOS justifican; los pendientes solo se informan.
+// Etiquetas del día de asistencia (completitud + permisos / vacaciones +
+// alertas). Las usan la tabla y el Excel, para que ambos digan exactamente
+// lo mismo. Solo los permisos y vacaciones APROBADOS justifican; los
+// pendientes solo se informan.
 // Clasificación de cada marcación del día (la calcula el backend).
 export const TIPO_MARCACION = {
   ENTRADA: { texto: "Entrada", cls: "bg-green-50 text-green-700 border-green-200" },
@@ -113,10 +123,8 @@ export const textoMarcacionesDia = (marcaciones) =>
 
 export function etiquetasDia(r) {
   const out = [];
-  const puntual =
-    r.laborable && r.entrada && !r.atraso_min && !r.salida_anticipada_min &&
-    ["COMPLETA", "EN_JORNADA"].includes(r.estado);
-  if (puntual) out.push({ tipo: "puntual", texto: "Puntual" });
+  // Puntual/atraso/salida anticipada: ocultos hasta nuevo aviso (depende
+  // del horario temporal, que todavía no se habilita).
   if (r.estado === "NO_LABORABLE") out.push({ tipo: "neutro", texto: "No laborable" });
   if (r.estado === "VACACIONES")
     out.push({ tipo: "justificado", texto: textoVacacion(r.vacacion_tipo) });
@@ -128,9 +136,6 @@ export function etiquetasDia(r) {
   if (r.estado === "SIN_SALIDA" && r.salida_no_marcada_tras_almuerzo)
     out.push({ tipo: "info", texto: "Última marcación: regreso de almuerzo" });
   if (r.estado === "EN_JORNADA") out.push({ tipo: "info", texto: "En jornada" });
-  if (r.atraso_min > 0) out.push({ tipo: "atraso", texto: `Atraso ${minutosATexto(r.atraso_min)}` });
-  if (r.salida_anticipada_min > 0)
-    out.push({ tipo: "anticipada", texto: `Salida anticipada ${minutosATexto(r.salida_anticipada_min)}` });
   if (r.estado !== "PERMISO_JORNADA")
     for (const p of r.permisos || []) {
       out.push(

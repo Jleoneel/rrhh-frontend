@@ -35,7 +35,8 @@ const RUTAS_FIRMANTE = {
   "/permisos/mis-vacaciones": todos,
   "/auditoria": esAdmin,
   // Mismo criterio que requireAccesoBiometricos en el backend.
-  ...Object.fromEntries(["", "/panel", "/asistencia", "/marcaciones", "/mapeo", "/dispositivos", "/horario"]
+  // "/horario" (Horario temporal) oculto hasta nuevo aviso.
+  ...Object.fromEntries(["", "/asistencia", "/marcaciones", "/mapeo", "/dispositivos"]
     .map((r) => [`/biometricos${r}`, gestionaPermisos])),
 };
 const RUTAS_SERVIDOR = { "/servidor/permisos": todos, "/servidor/vacaciones": todos };
