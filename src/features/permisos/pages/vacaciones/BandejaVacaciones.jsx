@@ -1,4 +1,4 @@
-import { useEffect, useState, useMemo } from "react";
+import { useEffect, useRef, useState, useMemo } from "react";
 import { useOutletContext } from "react-router-dom";
 import { useAuth } from "../../../auth/AuthContext";
 import {
@@ -72,6 +72,8 @@ export default function BandejaVacaciones() {
 
   const { user } = useAuth();
   const [vacaciones, setVacaciones] = useState([]);
+  const [resumen, setResumen] = useState({ total: 0, PENDIENTE: 0, APROBADO: 0, NEGADO: 0 });
+  const [opcionesUnidad, setOpcionesUnidad] = useState([]);
   const [loading, setLoading] = useState(true);
   const [filtroEstado, setFiltroEstado] = useState("PENDIENTE");
   const hoy = new Date().toISOString().split("T")[0];
@@ -81,6 +83,8 @@ export default function BandejaVacaciones() {
   const [unidadFiltro, setUnidadFiltro] = useState("");
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
+  const [total, setTotal] = useState(0);
+  const [totalPaginas, setTotalPaginas] = useState(1);
   const LIMIT = 10;
   const [modalOpen, setModalOpen] = useState(false);
   const [selected, setSelected] = useState(null);
@@ -91,11 +95,38 @@ export default function BandejaVacaciones() {
   const [vacacionFirmar, setVacacionFirmar] = useState(null);
   const [firmando, setFirmando] = useState(false);
 
-  const cargarVacaciones = async () => {
+  // Fase de rendimiento (2026-12-29): antes se traía TODA la bandeja del
+  // firmante de una sola vez y se filtraba/paginaba 100% en el cliente. Para
+  // quien pasa por UATH esto crecía con cada solicitud de vacaciones del
+  // hospital, para siempre. Ahora el backend filtra y pagina (igual que
+  // /reporte-vacaciones); `vacaciones` solo contiene la página actual.
+  const cargarVacaciones = async (overrides = {}) => {
+    const p = {
+      estado: filtroEstado,
+      verTodos,
+      fechaDesde,
+      fechaHasta,
+      unidadFiltro,
+      search,
+      page,
+      ...overrides,
+    };
     setLoading(true);
     try {
-      const { data } = await api.get("/permisos/bandeja-vacaciones");
-      setVacaciones(data);
+      const params = { page: p.page, limit: LIMIT };
+      if (p.estado && p.estado !== "TODOS") params.estado = p.estado;
+      if (!p.verTodos) {
+        params.fecha_desde = p.fechaDesde;
+        params.fecha_hasta = p.fechaHasta;
+      }
+      if (p.unidadFiltro) params.unidad_organica_id = p.unidadFiltro;
+      if (p.search) params.search = p.search;
+      const { data } = await api.get("/permisos/bandeja-vacaciones", { params });
+      setVacaciones(data.data);
+      setResumen(data.resumen);
+      setOpcionesUnidad(data.unidades.map((u) => ({ value: u.id, label: u.nombre })));
+      setTotal(data.total);
+      setTotalPaginas(data.totalPages);
     } catch (err) {
       console.error(err);
     } finally {
@@ -103,62 +134,39 @@ export default function BandejaVacaciones() {
     }
   };
 
+  // Cambiar estado/fecha/unidad vuelve a la página 1 y recarga.
   useEffect(() => {
-    cargarVacaciones();
-  }, []);
+    setPage(1);
+    cargarVacaciones({ page: 1 });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [filtroEstado, verTodos, fechaDesde, fechaHasta, unidadFiltro]);
+
+  // Búsqueda: el input se actualiza al instante, pero la consulta al
+  // backend espera 300ms sin tecleo antes de dispararse.
+  const searchTimeoutRef = useRef(null);
+  const handleSearchChange = (value) => {
+    setSearch(value);
+    setPage(1);
+    if (searchTimeoutRef.current) clearTimeout(searchTimeoutRef.current);
+    searchTimeoutRef.current = setTimeout(() => {
+      cargarVacaciones({ search: value, page: 1 });
+    }, 300);
+  };
+
+  const handlePageChange = (newPage) => {
+    if (newPage < 1 || newPage > totalPaginas) return;
+    setPage(newPage);
+    cargarVacaciones({ page: newPage });
+  };
 
   const stats = useMemo(
     () => ({
-      total: vacaciones.length,
-      pendientes: vacaciones.filter((v) => v.estado.startsWith("PENDIENTE"))
-        .length,
-      aprobados: vacaciones.filter((v) => v.estado === "APROBADO").length,
-      negados: vacaciones.filter((v) => v.estado === "NEGADO").length,
+      total: resumen.total,
+      pendientes: resumen.PENDIENTE,
+      aprobados: resumen.APROBADO,
+      negados: resumen.NEGADO,
     }),
-    [vacaciones],
-  );
-
-  // Unidades presentes en esta bandeja (no el catálogo completo del
-  // hospital): un jefe normal casi siempre ve una sola, pero un
-  // gerente/UATH puede tener solicitudes de varias unidades distintas.
-  const opcionesUnidad = useMemo(() => {
-    const nombres = [...new Set(vacaciones.map((v) => v.unidad_organica))]
-      .filter(Boolean)
-      .sort();
-    return nombres.map((n) => ({ value: n, label: n }));
-  }, [vacaciones]);
-
-  const vacacionesFiltradas = useMemo(() => {
-    return vacaciones.filter((v) => {
-      if (filtroEstado === "PENDIENTE" && !v.estado.startsWith("PENDIENTE"))
-        return false;
-      if (filtroEstado !== "TODOS" && filtroEstado !== "PENDIENTE" && v.estado !== filtroEstado)
-        return false;
-      if (!verTodos && (v.fecha_solicitud < fechaDesde || v.fecha_solicitud > fechaHasta))
-        return false;
-      if (unidadFiltro && v.unidad_organica !== unidadFiltro) return false;
-      if (search) {
-        const q = search.toLowerCase();
-        if (
-          !v.servidor_nombre?.toLowerCase().includes(q) &&
-          !v.cedula?.includes(q)
-        )
-          return false;
-      }
-      return true;
-    });
-  }, [vacaciones, filtroEstado, verTodos, fechaDesde, fechaHasta, unidadFiltro, search]);
-
-  // Vuelve a la página 1 cada vez que cambia algún filtro, para no quedar
-  // parado en una página que ya no existe para el nuevo resultado.
-  useEffect(() => {
-    setPage(1);
-  }, [filtroEstado, verTodos, fechaDesde, fechaHasta, unidadFiltro, search]);
-
-  const totalPaginas = Math.max(1, Math.ceil(vacacionesFiltradas.length / LIMIT));
-  const vacacionesPaginadas = useMemo(
-    () => vacacionesFiltradas.slice((page - 1) * LIMIT, page * LIMIT),
-    [vacacionesFiltradas, page],
+    [resumen],
   );
 
   const abrirModal = (vacacion, aprobado) => {
@@ -425,7 +433,7 @@ export default function BandejaVacaciones() {
               </div>
             </div>
             <button
-              onClick={cargarVacaciones}
+              onClick={() => cargarVacaciones()}
               className="p-3 bg-white hover:bg-gray-50 rounded-xl transition-all shadow-md hover:shadow-lg"
               title="Actualizar datos"
             >
@@ -490,13 +498,13 @@ export default function BandejaVacaciones() {
           onUnidadChange={(e) => setUnidadFiltro(e.target.value)}
           opcionesUnidad={opcionesUnidad}
           search={search}
-          onSearchChange={(e) => setSearch(e.target.value)}
+          onSearchChange={(e) => handleSearchChange(e.target.value)}
         >
           <div className="flex items-center gap-2 shrink-0 px-2">
             <div className="h-2 w-2 rounded-full bg-green-500 animate-pulse" />
             <span className="text-sm text-gray-500 whitespace-nowrap">
-              {vacacionesFiltradas.length} solicitud
-              {vacacionesFiltradas.length !== 1 ? "es" : ""}
+              {total} solicitud
+              {total !== 1 ? "es" : ""}
             </span>
           </div>
         </FiltrosListado>
@@ -510,7 +518,7 @@ export default function BandejaVacaciones() {
                 Cargando solicitudes...
               </p>
             </div>
-          ) : vacacionesFiltradas.length === 0 ? (
+          ) : vacaciones.length === 0 ? (
             <div className="p-20 text-center">
               <div className="inline-flex p-6 bg-gray-100 rounded-2xl mb-4">
                 <CheckSquare className="h-12 w-12 text-gray-400" />
@@ -534,7 +542,7 @@ export default function BandejaVacaciones() {
             </div>
           ) : (
             <div className="divide-y divide-gray-100">
-              {vacacionesPaginadas.map((v) => (
+              {vacaciones.map((v) => (
                 <div
                   key={v.id}
                   className="p-6 hover:bg-linear-to-r hover:from-green-50/50 hover:to-transparent transition-all duration-300 group"
@@ -729,16 +737,16 @@ export default function BandejaVacaciones() {
           )}
 
           {/* Paginación */}
-          {!loading && vacacionesFiltradas.length > 0 && totalPaginas > 1 && (
+          {!loading && vacaciones.length > 0 && totalPaginas > 1 && (
             <div className="flex items-center justify-between px-6 py-4 border-t border-gray-200">
               <span className="text-sm text-gray-500">
-                Mostrando <b className="text-gray-900">{vacacionesPaginadas.length}</b> de{" "}
-                <b className="text-gray-900">{vacacionesFiltradas.length}</b> solicitudes
+                Mostrando <b className="text-gray-900">{vacaciones.length}</b> de{" "}
+                <b className="text-gray-900">{total}</b> solicitudes
               </span>
               <PageNumbers
                 page={page}
                 totalPages={totalPaginas}
-                onPageChange={setPage}
+                onPageChange={handlePageChange}
                 color="green"
               />
             </div>
@@ -750,10 +758,10 @@ export default function BandejaVacaciones() {
       {modalOpen && selected && (
         <div className="fixed inset-0 z-50 flex items-center justify-center">
           <div
-            className="absolute inset-0 bg-black/60 backdrop-blur-sm"
+            className="absolute inset-0 bg-black/60 backdrop-blur-sm animate-fade-in"
             onClick={() => setModalOpen(false)}
           />
-          <div className="relative bg-white rounded-2xl shadow-2xl w-full max-w-md mx-4 overflow-hidden animate-in fade-in zoom-in duration-200">
+          <div className="relative bg-white rounded-2xl shadow-2xl w-full max-w-md mx-4 overflow-hidden animate-modal-in">
             {/* Header */}
             <div
               className={`px-6 py-5 ${

@@ -31,6 +31,7 @@ import {
   getSaldos,
   crearSaldo,
   actualizarSaldo,
+  getHistorialMovimientos,
   resetPasswordServidor,
   toggleActivoServidor,
 } from "../hooks/permisos.uath.service";
@@ -104,6 +105,24 @@ export default function GestionPermisos() {
   // Modales
   const [modalSaldo, setModalSaldo] = useState(false);
   const [modalHistorial, setModalHistorial] = useState(null);
+  const [historialMovimientos, setHistorialMovimientos] = useState([]);
+  const [cargandoHistorial, setCargandoHistorial] = useState(false);
+
+  // El detalle de movimientos se pide aparte, solo al abrir el historial de
+  // un servidor puntual — el listado de saldos ya no trae el historial
+  // completo de todos los servidores (ver GET /permisos/saldos).
+  const abrirModalHistorial = async (s) => {
+    setModalHistorial(s);
+    setHistorialMovimientos([]);
+    setCargandoHistorial(true);
+    try {
+      setHistorialMovimientos(await getHistorialMovimientos(s.servidor_id));
+    } catch {
+      setHistorialMovimientos([]);
+    } finally {
+      setCargandoHistorial(false);
+    }
+  };
   const [modalUsuario, setModalUsuario] = useState(false);
   const [servidorSeleccionado, setServidorSeleccionado] = useState(null);
   const [submittingReset, setSubmittingReset] = useState(false);
@@ -1216,9 +1235,9 @@ export default function GestionPermisos() {
                                 </span>
                               </td>
                               <td className="px-6 py-4">
-                                {s.movimientos?.length > 0 ? (
+                                {s.movimientos_count > 0 ? (
                                   <button
-                                    onClick={() => setModalHistorial(s)}
+                                    onClick={() => abrirModalHistorial(s)}
                                     className="p-2 bg-gray-100 text-gray-500 hover:bg-blue-100 hover:text-blue-600 rounded-lg transition-all hover:scale-110"
                                     title="Ver historial de movimientos"
                                   >
@@ -1290,10 +1309,10 @@ export default function GestionPermisos() {
       {modalUsuario && servidorSeleccionado && (
         <div className="fixed inset-0 z-50 flex items-center justify-center">
           <div
-            className="absolute inset-0 bg-black/60 backdrop-blur-sm"
+            className="absolute inset-0 bg-black/60 backdrop-blur-sm animate-fade-in"
             onClick={() => setModalUsuario(false)}
           />
-          <div className="relative bg-white rounded-2xl shadow-2xl w-full max-w-md mx-4 overflow-hidden">
+          <div className="relative bg-white rounded-2xl shadow-2xl w-full max-w-md mx-4 overflow-hidden animate-modal-in">
             <div className="bg-linear-to-r from-gray-900 to-gray-800 text-white px-6 py-5">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-3">
@@ -1348,13 +1367,13 @@ export default function GestionPermisos() {
       {modalSaldo && (
         <div className="fixed inset-0 z-50 flex items-center justify-center">
           <div
-            className="absolute inset-0 bg-black/60 backdrop-blur-sm"
+            className="absolute inset-0 bg-black/60 backdrop-blur-sm animate-fade-in"
             onClick={() => {
               setModalSaldo(false);
               setFiltroSelectServidor("");
             }}
           />
-          <div className="relative bg-white rounded-2xl shadow-2xl w-full max-w-md mx-4 overflow-hidden">
+          <div className="relative bg-white rounded-2xl shadow-2xl w-full max-w-md mx-4 overflow-hidden animate-modal-in">
             <div className="bg-linear-to-r from-gray-900 to-gray-800 text-white px-6 py-5">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-3">
@@ -1481,10 +1500,10 @@ export default function GestionPermisos() {
       {modalHistorial && (
         <div className="fixed inset-0 z-50 flex items-center justify-center">
           <div
-            className="absolute inset-0 bg-black/60 backdrop-blur-sm"
+            className="absolute inset-0 bg-black/60 backdrop-blur-sm animate-fade-in"
             onClick={() => setModalHistorial(null)}
           />
-          <div className="relative bg-white rounded-2xl shadow-2xl w-full max-w-lg mx-4 overflow-hidden max-h-[85vh] flex flex-col">
+          <div className="relative bg-white rounded-2xl shadow-2xl w-full max-w-lg mx-4 overflow-hidden max-h-[85vh] flex flex-col animate-modal-in">
             <div className="bg-linear-to-r from-gray-900 to-gray-800 text-white px-6 py-5 shrink-0">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-3">
@@ -1509,7 +1528,12 @@ export default function GestionPermisos() {
               </div>
             </div>
             <div className="p-6 overflow-y-auto space-y-3">
-              {modalHistorial.movimientos.map((m, i) => (
+              {cargandoHistorial ? (
+                <div className="flex items-center justify-center py-10">
+                  <Loader2 className="h-6 w-6 animate-spin text-gray-400" />
+                </div>
+              ) : (
+              historialMovimientos.map((m, i) => (
                 <div
                   key={i}
                   className="border border-gray-200 rounded-xl p-4"
@@ -1538,7 +1562,8 @@ export default function GestionPermisos() {
                     })}
                   </p>
                 </div>
-              ))}
+              ))
+              )}
             </div>
           </div>
         </div>
@@ -1547,14 +1572,14 @@ export default function GestionPermisos() {
       {modalEditarSaldo && saldoEditando && (
         <div className="fixed inset-0 z-50 flex items-center justify-center">
           <div
-            className="absolute inset-0 bg-black/60 backdrop-blur-sm"
+            className="absolute inset-0 bg-black/60 backdrop-blur-sm animate-fade-in"
             onClick={() => {
               if (savingEditarSaldo) return;
               setModalEditarSaldo(false);
               setSaldoEditando(null);
             }}
           />
-          <div className="relative bg-white rounded-2xl shadow-2xl w-full max-w-md mx-4 overflow-hidden">
+          <div className="relative bg-white rounded-2xl shadow-2xl w-full max-w-md mx-4 overflow-hidden animate-modal-in">
             <div className="bg-linear-to-r from-gray-900 to-gray-800 text-white px-6 py-5">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-3">

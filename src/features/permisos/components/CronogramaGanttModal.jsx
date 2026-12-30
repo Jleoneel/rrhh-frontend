@@ -107,15 +107,27 @@ export default function CronogramaGanttModal({
   const marcasMeses = useMemo(() => offsetsMeses(anio), [anio]);
   const totalDiasAnio = useMemo(() => diasEnAnio(anio), [anio]);
 
-  const filasVisibles = soloConVacaciones
-    ? filas.filter((f) => f.bloques.length > 0)
-    : filas;
+  const filasVisibles = useMemo(
+    () =>
+      soloConVacaciones ? filas.filter((f) => f.bloques.length > 0) : filas,
+    [filas, soloConVacaciones],
+  );
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center">
-      <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={onClose} />
+      <motion.div
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+        transition={{ duration: 0.2 }}
+        className="absolute inset-0 bg-black/60 backdrop-blur-sm"
+        onClick={onClose}
+      />
       <LayoutGroup>
-      <div className="relative bg-white rounded-2xl shadow-2xl w-full max-w-6xl mx-4 overflow-hidden max-h-[90vh] flex flex-col">
+      <motion.div
+        initial={{ opacity: 0, scale: 0.95, y: 20 }}
+        animate={{ opacity: 1, scale: 1, y: 0 }}
+        transition={{ duration: 0.25, ease: [0.16, 1, 0.3, 1] }}
+        className="relative bg-white rounded-2xl shadow-2xl w-full max-w-6xl mx-4 overflow-hidden max-h-[90vh] flex flex-col">
         <div className="bg-linear-to-r from-blue-600 to-blue-700 text-white px-6 py-5 shrink-0">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-3">
@@ -252,7 +264,7 @@ export default function CronogramaGanttModal({
             </div>
           )}
         </div>
-      </div>
+      </motion.div>
 
       {/* "Entrada al mes" — la barra clickeada se convierte en este
           minicalendario (misma layoutId), con sus días resaltados y

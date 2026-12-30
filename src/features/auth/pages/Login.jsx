@@ -14,6 +14,7 @@ import {
   Coffee,
   Heart,
   X,
+  Loader2,
 } from "lucide-react";
 import Swal from "sweetalert2";
 import { consumirMotivo } from "../../../shared/api/sesion";
@@ -90,7 +91,7 @@ const Login = () => {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center p-4 bg-linear-to-br from-blue-50 via-white to-black-100 p-4 bg-linear-to-b from-blue-700 to-blue-800">
+    <div className="min-h-screen flex items-center justify-center p-4 bg-linear-to-br from-blue-50 via-white to-black-100 p-4 bg-linear-to-b from-blue-700 to-blue-800 animate-page-enter">
       <div className="w-full max-w-4xl flex overflow-hidden rounded-3xl shadow-2xl">
         {/* Panel izquierdo - Branding institucional */}
         <div className="hidden md:flex md:w-2/5 bg-linear-to-b from-blue-700 to-blue-800 p-8 flex-col justify-between text-white">
@@ -109,7 +110,8 @@ const Login = () => {
               Sistema de Talento Humano
             </h1>
             <p className="text-blue-100 mb-6">
-              Plataforma integral para la gestión de recursos humanos del MSP
+              Plataforma para la gestión de personal, vacaciones y permisos,
+              con firma electrónica y asistencia biométrica
             </p>
 
             <div className="space-y-4 mt-8">
@@ -129,7 +131,7 @@ const Login = () => {
                     />
                   </svg>
                 </div>
-                <span>Gestión de personal centralizada</span>
+                <span>Vacaciones y permisos con flujo de aprobación</span>
               </div>
               <div className="flex items-center gap-3">
                 <div className="p-2 bg-white/10 rounded">
@@ -147,7 +149,7 @@ const Login = () => {
                     />
                   </svg>
                 </div>
-                <span>Acceso seguro con autenticación</span>
+                <span>Firma electrónica con certificado digital</span>
               </div>
               <div className="flex items-center gap-3">
                 <div className="p-2 bg-white/10 rounded">
@@ -165,7 +167,7 @@ const Login = () => {
                     />
                   </svg>
                 </div>
-                <span>Reportes y estadísticas en tiempo real</span>
+                <span>Asistencia biométrica en tiempo real</span>
               </div>
             </div>
           </div>
@@ -288,8 +290,9 @@ const Login = () => {
               <button
                 type="submit"
                 disabled={loading}
-                className="w-full bg-blue-600 text-white py-3 rounded-lg hover:bg-blue-700 transition shadow-md hover:shadow-lg disabled:opacity-50 disabled:cursor-not-allowed font-semibold"
+                className="w-full bg-blue-600 text-white py-3 rounded-lg hover:bg-blue-700 transition shadow-md hover:shadow-lg disabled:opacity-50 disabled:cursor-not-allowed font-semibold flex items-center justify-center gap-2"
               >
+                {loading && <Loader2 size={18} className="animate-spin" />}
                 {loading ? "Ingresando..." : "Iniciar Sesión"}
               </button>
             </form>
@@ -309,10 +312,10 @@ const Login = () => {
       {aboutOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center">
           <div
-            className="absolute inset-0 bg-black/60 backdrop-blur-sm"
+            className="absolute inset-0 bg-black/60 backdrop-blur-sm animate-fade-in"
             onClick={() => setAboutOpen(false)}
           />
-          <div className="relative bg-white rounded-2xl shadow-2xl w-full max-w-sm mx-4 overflow-hidden animate-in fade-in zoom-in duration-200">
+          <div className="relative bg-white rounded-2xl shadow-2xl w-full max-w-sm mx-4 overflow-hidden animate-modal-in">
             <div className="relative bg-linear-to-br from-blue-600 via-blue-700 to-indigo-800 px-6 py-8 text-white text-center overflow-hidden">
               <div className="absolute inset-0 opacity-10">
                 <div className="absolute top-0 -right-10 w-40 h-40 bg-white rounded-full blur-3xl" />

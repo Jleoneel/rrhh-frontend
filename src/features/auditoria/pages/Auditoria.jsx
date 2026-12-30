@@ -120,7 +120,8 @@ export default function Auditoria() {
   }, [page, limit, q, accion, grupo, desde, hasta]);
 
   useEffect(() => {
-    cargar();
+    const t = setTimeout(cargar, 300);
+    return () => clearTimeout(t);
   }, [cargar]);
 
   const limpiarFiltros = () => {

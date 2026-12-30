@@ -799,10 +799,10 @@ export default function VacacionesServidor() {
       {modalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center">
           <div
-            className="absolute inset-0 bg-black/60 backdrop-blur-sm"
+            className="absolute inset-0 bg-black/60 backdrop-blur-sm animate-fade-in"
             onClick={() => setModalOpen(false)}
           />
-          <div className="relative bg-white rounded-2xl shadow-2xl w-full max-w-lg mx-4 overflow-hidden">
+          <div className="relative bg-white rounded-2xl shadow-2xl w-full max-w-lg mx-4 overflow-hidden animate-modal-in">
             <div className="bg-linear-to-r from-gray-900 to-gray-800 text-white px-8 py-6">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-4">
@@ -1099,10 +1099,10 @@ export default function VacacionesServidor() {
       {modalCronograma && (
         <div className="fixed inset-0 z-50 flex items-center justify-center">
           <div
-            className="absolute inset-0 bg-black/60 backdrop-blur-sm"
+            className="absolute inset-0 bg-black/60 backdrop-blur-sm animate-fade-in"
             onClick={() => setModalCronograma(false)}
           />
-          <div className="relative bg-white rounded-2xl shadow-2xl w-full max-w-lg mx-4 overflow-hidden max-h-[90vh] flex flex-col">
+          <div className="relative bg-white rounded-2xl shadow-2xl w-full max-w-lg mx-4 overflow-hidden max-h-[90vh] flex flex-col animate-modal-in">
             <div className="bg-linear-to-r from-green-600 to-green-700 text-white px-6 py-5 shrink-0">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-3">

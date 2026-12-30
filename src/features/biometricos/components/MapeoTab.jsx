@@ -7,6 +7,7 @@ import {
   mapearUsuario,
   buscarServidores,
 } from "../hooks/biometricos.service";
+import PageNumbers from "../../../shared/components/ui/PageNumbers";
 
 const ORIGEN = {
   AUTO_CEDULA: { texto: "Automático (cédula)", cls: "bg-green-50 text-green-700 border-green-200" },
@@ -29,18 +30,28 @@ export default function MapeoTab() {
   const [estado, setEstado] = useState("sin_mapear");
   const [search, setSearch] = useState("");
   const [rows, setRows] = useState([]);
+  const [page, setPage] = useState(1);
+  const [totalPages, setTotalPages] = useState(1);
   const [loading, setLoading] = useState(true);
   const [editando, setEditando] = useState(null);
 
   const cargar = useCallback(async () => {
     setLoading(true);
     try {
-      setRows(await getUsuariosDispositivo({ estado, search }));
+      const resp = await getUsuariosDispositivo({ estado, search, page, limit: 20 });
+      setRows(resp.data);
+      setTotalPages(resp.totalPages);
     } catch {
       setRows([]);
+      setTotalPages(1);
     } finally {
       setLoading(false);
     }
+  }, [estado, search, page]);
+
+  // Cambiar de filtro o buscar siempre vuelve a la página 1.
+  useEffect(() => {
+    setPage(1);
   }, [estado, search]);
 
   useEffect(() => {
@@ -214,6 +225,12 @@ export default function MapeoTab() {
               ))}
             </tbody>
           </table>
+        </div>
+      )}
+
+      {totalPages > 1 && (
+        <div className="px-6 py-4 border-t border-gray-200 flex justify-end">
+          <PageNumbers page={page} totalPages={totalPages} onPageChange={setPage} />
         </div>
       )}
     </div>

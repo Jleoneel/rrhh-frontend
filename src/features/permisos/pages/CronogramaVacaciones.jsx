@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useOutletContext } from "react-router-dom";
 import {
   Umbrella,
@@ -320,10 +320,18 @@ export default function CronogramaVacaciones() {
     cargar({ unidadFiltro: e.target.value, page: 1 });
   };
 
+  // Debounce: el input se actualiza al instante, pero la consulta al
+  // backend (que recorre el cronograma completo con ILIKE) espera 300ms
+  // sin tecleo antes de dispararse, para no hacer un fetch por cada letra.
+  const searchTimeoutRef = useRef(null);
+
   const handleSearch = (value) => {
     setSearch(value);
     setPage(1);
-    cargar({ search: value, page: 1 });
+    if (searchTimeoutRef.current) clearTimeout(searchTimeoutRef.current);
+    searchTimeoutRef.current = setTimeout(() => {
+      cargar({ search: value, page: 1 });
+    }, 300);
   };
 
   const handlePageChange = (newPage) => {
@@ -844,10 +852,10 @@ export default function CronogramaVacaciones() {
       {modalServidor && (
         <div className="fixed inset-0 z-50 flex items-center justify-center">
           <div
-            className="absolute inset-0 bg-black/60 backdrop-blur-sm"
+            className="absolute inset-0 bg-black/60 backdrop-blur-sm animate-fade-in"
             onClick={cerrarModal}
           />
-          <div className="relative bg-white rounded-2xl shadow-2xl w-full max-w-2xl mx-4 overflow-hidden max-h-[90vh] flex flex-col">
+          <div className="relative bg-white rounded-2xl shadow-2xl w-full max-w-2xl mx-4 overflow-hidden max-h-[90vh] flex flex-col animate-modal-in">
             <div className="bg-linear-to-r from-green-600 to-green-700 text-white px-6 py-5 shrink-0">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-3">

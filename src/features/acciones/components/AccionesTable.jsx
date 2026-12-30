@@ -1,6 +1,6 @@
 import { Eye, Edit, Filter, Download, Paperclip, FileText, XCircle, Trash2, Loader2 } from "lucide-react";
 import EstadoBadge from "./EstadoBadge";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import VerAccionModal from "./Modales/VerAccionModal";
 
 const ESTADOS_ELIMINABLES = ["BORRADOR", "EN_FIRMA"];
@@ -64,14 +64,16 @@ export default function AccionesTable({
   };
 
   // Ordenar
-  const sortedAcciones = [...acciones].sort((a, b) => {
-    if (!sortConfig.key) return 0;
-    const aValue = a[sortConfig.key] ?? "";
-    const bValue = b[sortConfig.key] ?? "";
-    if (aValue < bValue) return sortConfig.direction === "asc" ? -1 : 1;
-    if (aValue > bValue) return sortConfig.direction === "asc" ? 1 : -1;
-    return 0;
-  });
+  const sortedAcciones = useMemo(() => {
+    return [...acciones].sort((a, b) => {
+      if (!sortConfig.key) return 0;
+      const aValue = a[sortConfig.key] ?? "";
+      const bValue = b[sortConfig.key] ?? "";
+      if (aValue < bValue) return sortConfig.direction === "asc" ? -1 : 1;
+      if (aValue > bValue) return sortConfig.direction === "asc" ? 1 : -1;
+      return 0;
+    });
+  }, [acciones, sortConfig]);
 
   // Paginación
   const totalPages = Math.ceil(sortedAcciones.length / pageSize);
@@ -362,7 +364,7 @@ export default function AccionesTable({
                   <button
                     onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
                     disabled={currentPage === 1}
-                    className="px-3 py-1.5 border border-gray-300 rounded-lg text-sm hover:bg-gray-100 disabled:opacity-50 disabled:cursor-not-allowed"
+                    className="px-3 py-1.5 border border-gray-300 rounded-lg text-sm hover:bg-gray-100 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                   >
                     Anterior
                   </button>
@@ -410,7 +412,7 @@ export default function AccionesTable({
                       setCurrentPage((p) => Math.min(totalPages, p + 1))
                     }
                     disabled={currentPage === totalPages}
-                    className="px-3 py-1.5 border border-gray-300 rounded-lg text-sm hover:bg-gray-100 disabled:opacity-50 disabled:cursor-not-allowed"
+                    className="px-3 py-1.5 border border-gray-300 rounded-lg text-sm hover:bg-gray-100 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                   >
                     Siguiente
                   </button>

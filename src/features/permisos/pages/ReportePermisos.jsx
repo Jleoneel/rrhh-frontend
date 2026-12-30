@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useOutletContext } from "react-router-dom";
 import {
   Calendar,
@@ -259,10 +259,18 @@ export default function ReportePermisos() {
     cargarReporte({ unidadFiltro: e.target.value, page: 1 });
   };
 
+  // Debounce: el input se actualiza al instante, pero la consulta al
+  // backend espera 300ms sin tecleo antes de dispararse, para no hacer
+  // un fetch por cada letra.
+  const searchTimeoutRef = useRef(null);
+
   const handleSearch = (value) => {
     setSearch(value);
     setPage(1);
-    cargarReporte({ search: value, page: 1 });
+    if (searchTimeoutRef.current) clearTimeout(searchTimeoutRef.current);
+    searchTimeoutRef.current = setTimeout(() => {
+      cargarReporte({ search: value, page: 1 });
+    }, 300);
   };
 
   const handleToggleVerTodos = () => {
